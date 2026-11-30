@@ -1,0 +1,220 @@
+// Nest Workspaces Worker: serves the static site from public/ and handles online pass sales.
+//
+//   POST /api/checkout         makes a Xendit invoice for one pass and returns its payment page URL
+//   GET  /api/order?ref=...    tells the thank-you page whether that order is paid
+//   POST /api/xendit/webhook   Xendit calls this when an invoice is paid or expires
+//
+// Secrets (set with `npx wrangler secret put NAME` or in the Cloudflare dashboard, never in the repo):
+//   XENDIT_SECRET_KEY     Xendit secret API key (xnd_development_... while testing, xnd_production_... live)
+//   XENDIT_WEBHOOK_TOKEN  the "Webhook verification token" from Xendit → Settings → Webhooks
+// Optional variables:
+//   POS_ORDERS_URL        where paid orders are sent (default: the POS web intake, filed as a lead)
+//   POS_ORDERS_TOKEN      shared secret sent to the POS as the X-Nest-Token header
+import { PASSES } from "./passes.js";
+
+const XENDIT = "https://api.xendit.co";
+const SITE = "https://nestworkspaces.com";
+const POS_INTAKE = "https://pos.nestworkspaces.com/api/intake/web";
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === "/api/checkout" && request.method === "POST") return await checkout(request, env, url);
+      if (url.pathname === "/api/order" && request.method === "GET") return await order(url, env);
+      if (url.pathname === "/api/xendit/webhook" && request.method === "POST") return await webhook(request, env, ctx);
+      if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
+    } catch (err) {
+      console.error("api error", url.pathname, err && err.stack || err);
+      return json({ error: "Something went wrong on our side. Please try again, or message us." }, 500);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+function xenditAuth(env) {
+  return "Basic " + btoa(env.XENDIT_SECRET_KEY + ":");
+}
+
+// Payment links go back to the site the buyer came from, so preview URLs test end to end.
+function origin(url) {
+  return url.hostname === "localhost" || url.hostname.endsWith(".workers.dev") ? url.origin : SITE;
+}
+
+const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+
+export function validate(body, today) {
+  const pass = PASSES[body.pass];
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 120);
+  const phone = clean(body.phone, 30);
+  const date = clean(body.date, 10);
+  const errors = [];
+  if (!pass) errors.push("Please choose a pass.");
+  if (name.length < 2) errors.push("Please enter your name.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Please enter a valid email.");
+  if (/[^0-9+()\-.\s]/.test(phone) || phone.replace(/\D/g, "").length < 7) errors.push("Please enter a mobile number, like 0917 123 4567.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) errors.push("Please choose the day you're coming in.");
+  if (!body.agree) errors.push("Please agree to the pass terms.");
+  return { errors, order: { pass: body.pass, item: pass, name, email, phone, date } };
+}
+
+// Today in Cebu (UTC+8), as YYYY-MM-DD.
+function manilaToday() {
+  return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+}
+
+function reference() {
+  const d = manilaToday().replace(/-/g, "").slice(2);
+  const rand = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  return `NEST-${d}-${rand}`;
+}
+
+async function checkout(request, env, url) {
+  if (!env.XENDIT_SECRET_KEY) return json({ error: "Online payment isn't switched on yet. Message us to save a seat." }, 503);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Please fill in the form again." }, 400); }
+  if (body.website) return json({ error: "Please try again." }, 400); // honeypot field bots fill in
+  const { errors, order } = validate(body, manilaToday());
+  if (errors.length) return json({ error: errors.join(" ") }, 400);
+
+  const ref = reference();
+  const site = origin(url);
+  const res = await fetch(`${XENDIT}/v2/invoices`, {
+    method: "POST",
+    headers: { Authorization: xenditAuth(env), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      external_id: ref,
+      amount: order.item.price,
+      currency: "PHP",
+      description: `Nest Workspaces ${order.item.name} (${order.item.detail}), first day ${order.date}`,
+      invoice_duration: 86400,
+      customer: { given_names: order.name, email: order.email, mobile_number: order.phone },
+      customer_notification_preference: { invoice_paid: ["email"] },
+      items: [{ name: order.item.name, quantity: 1, price: order.item.price, category: "Coworking pass" }],
+      success_redirect_url: `${site}/pass-paid?ref=${ref}`,
+      failure_redirect_url: `${site}/coworking?payment=cancelled#passes`,
+      metadata: { pass: order.pass, first_day: order.date, name: order.name, phone: order.phone, email: order.email },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.invoice_url) {
+    console.error("xendit invoice failed", res.status, JSON.stringify(data));
+    return json({ error: "We couldn't start the payment. Please try again in a minute, or message us." }, 502);
+  }
+  return json({ ref, invoice_url: data.invoice_url });
+}
+
+async function findInvoice(env, ref) {
+  const res = await fetch(`${XENDIT}/v2/invoices?external_id=${encodeURIComponent(ref)}`, {
+    headers: { Authorization: xenditAuth(env) },
+  });
+  if (!res.ok) throw new Error(`xendit lookup ${res.status}`);
+  const list = await res.json();
+  return Array.isArray(list) ? list[0] : null;
+}
+
+async function order(url, env) {
+  const ref = url.searchParams.get("ref") || "";
+  if (!/^NEST-\d{6}-[0-9A-Z]{6}$/.test(ref) || !env.XENDIT_SECRET_KEY) return json({ error: "Order not found" }, 404);
+  const inv = await findInvoice(env, ref);
+  if (!inv) return json({ error: "Order not found" }, 404);
+  const m = inv.metadata || {};
+  const pass = PASSES[m.pass];
+  // Only what the thank-you page shows: no email or phone, since anyone with the link can open it.
+  return json({
+    ref,
+    status: inv.status === "SETTLED" ? "PAID" : inv.status,
+    pass: pass ? pass.name : "",
+    detail: pass ? pass.detail : "",
+    first_day: m.first_day || "",
+    first_name: (m.name || "").split(" ")[0],
+    amount: inv.amount,
+  });
+}
+
+function sameToken(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function webhook(request, env, ctx) {
+  if (!env.XENDIT_WEBHOOK_TOKEN || !sameToken(request.headers.get("x-callback-token"), env.XENDIT_WEBHOOK_TOKEN)) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+  const event = await request.json().catch(() => null);
+  if (!event || !event.id || !/^NEST-/.test(event.external_id || "")) return json({ ok: true, ignored: true });
+  if (event.status !== "PAID" && event.status !== "SETTLED") return json({ ok: true, status: event.status });
+
+  // Read the invoice back from Xendit rather than trusting the callback body.
+  const res = await fetch(`${XENDIT}/v2/invoices/${encodeURIComponent(event.id)}`, { headers: { Authorization: xenditAuth(env) } });
+  if (!res.ok) return json({ error: "Lookup failed" }, 502); // Xendit retries
+  const inv = await res.json();
+  if (inv.status !== "PAID" && inv.status !== "SETTLED") return json({ ok: true, status: inv.status });
+
+  const sent = await sendToPos(env, inv);
+  if (!sent) return json({ error: "POS unreachable" }, 502); // non-2xx makes Xendit retry
+  return json({ ok: true });
+}
+
+export function posPayload(inv) {
+  const m = inv.metadata || {};
+  const pass = PASSES[m.pass] || { name: m.pass, detail: "" };
+  const amount = "₱" + Number(inv.paid_amount || inv.amount).toLocaleString("en-PH");
+  const method = [inv.payment_method, inv.payment_channel].filter(Boolean).join(" / ");
+  return {
+    // Fields the POS web intake already understands, so a paid order shows on the Leads tab today.
+    name: m.name || inv.customer?.given_names || "",
+    phone: m.phone || inv.customer?.mobile_number || "",
+    email: m.email || inv.payer_email || inv.customer?.email || "",
+    goal: "pass",
+    recommendation: `PAID ONLINE · ${pass.name} · ${amount} · ${inv.external_id}`,
+    date: m.first_day || "",
+    time: "",
+    message: [
+      `Paid online through Xendit: ${pass.name} (${pass.detail})`,
+      `Amount: ${amount}`,
+      `Payment: ${method || "Xendit"}`,
+      `First day: ${m.first_day || "not given"}`,
+      `Order reference: ${inv.external_id}`,
+      `Xendit invoice: ${inv.id}`,
+      `Paid at: ${inv.paid_at || inv.updated || ""}`,
+    ].join("\n"),
+    // Extra order fields for a POS endpoint that records sales.
+    order: {
+      ref: inv.external_id,
+      xendit_invoice_id: inv.id,
+      pass: m.pass,
+      pass_name: pass.name,
+      amount: Number(inv.paid_amount || inv.amount),
+      currency: inv.currency || "PHP",
+      payment_method: inv.payment_method || "",
+      payment_channel: inv.payment_channel || "",
+      paid_at: inv.paid_at || "",
+      first_day: m.first_day || "",
+    },
+  };
+}
+
+async function sendToPos(env, inv) {
+  const target = env.POS_ORDERS_URL || POS_INTAKE;
+  const headers = { "Content-Type": "text/plain", Origin: SITE };
+  if (env.POS_ORDERS_TOKEN) headers["X-Nest-Token"] = env.POS_ORDERS_TOKEN;
+  try {
+    const res = await fetch(target, { method: "POST", headers, body: JSON.stringify(posPayload(inv)) });
+    if (!res.ok) console.error("pos rejected order", inv.external_id, res.status, await res.text().catch(() => ""));
+    return res.ok;
+  } catch (err) {
+    console.error("pos unreachable", inv.external_id, err);
+    return false;
+  }
+}

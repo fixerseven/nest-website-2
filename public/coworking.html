@@ -142,10 +142,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <div>
       <p class="label" style="margin-bottom: 14px">Day, night and week</p>
       <div class="rates">
-        <div class="rate"><span class="name">Day Pass</span><span class="detail">One day, 7&nbsp;AM to 1&nbsp;AM</span><span class="amt">₱400</span></div>
-        <div class="rate"><span class="name">Owl Pass</span><span class="detail">24 hours</span><span class="amt">₱550</span></div>
-        <div class="rate"><span class="name">Week Pass</span><span class="detail">7 days in a row, 7&nbsp;AM to 1&nbsp;AM</span><span class="amt">₱1,500</span></div>
+        <div class="rate buyable"><span class="name">Day Pass</span><span class="detail">One day, 7&nbsp;AM to 1&nbsp;AM</span><span class="amt">₱400</span><button class="btn btn-buy" type="button" data-buy="day" aria-label="Buy a Day Pass online">Buy</button></div>
+        <div class="rate buyable"><span class="name">Owl Pass</span><span class="detail">24 hours</span><span class="amt">₱550</span><button class="btn btn-buy" type="button" data-buy="owl" aria-label="Buy a Owl Pass online">Buy</button></div>
+        <div class="rate buyable"><span class="name">Week Pass</span><span class="detail">7 days in a row, 7&nbsp;AM to 1&nbsp;AM</span><span class="amt">₱1,500</span><button class="btn btn-buy" type="button" data-buy="week" aria-label="Buy a Week Pass online">Buy</button></div>
       </div>
+      <p class="rates-note" data-online-note>Buy online with GCash, Maya or card, then show your receipt email at the front desk. Student, PWD and senior discounts are given at the desk.</p>
     </div>
     <div>
       <p class="label" style="margin-bottom: 14px">Flexi Passes · use your days when you need them</p>
@@ -160,6 +161,29 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <div class="btn-row"><a class="btn btn-solid" href="https://m.me/nestworkspacesph">Save a seat <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="btn" href="/visit?interest=Flexi%20Pass#tour">Ask about Flexi Passes</a></div>
   </div>
 </section>
+
+<dialog class="buy-dialog" id="buy" aria-labelledby="buy-title">
+  <form class="form" method="dialog" novalidate data-checkout>
+    <div class="buy-head">
+      <p class="label">Buy a pass online</p>
+      <button class="buy-close" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <h2 id="buy-title" class="h-md" data-buy-title>Day Pass</h2>
+    <div class="field"><label for="buy-pass">Pass</label><select id="buy-pass" name="pass" required>
+      <option value="day">Day Pass · One day, 7&nbsp;AM to 1&nbsp;AM · ₱400</option>
+      <option value="owl">Owl Pass · 24 hours · ₱550</option>
+      <option value="week">Week Pass · 7 days in a row, 7&nbsp;AM to 1&nbsp;AM · ₱1,500</option>
+    </select></div>
+    <div class="field"><label for="buy-date">First day you're coming in</label><input id="buy-date" name="date" type="date" required></div>
+    <div class="field"><label for="buy-name">Name</label><input id="buy-name" name="name" autocomplete="name" required></div>
+    <div class="form-row"><div class="field"><label for="buy-email">Email</label><input id="buy-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="buy-phone">Mobile</label><input id="buy-phone" name="phone" type="tel" autocomplete="tel" required></div></div>
+    <div class="hp" aria-hidden="true"><label for="buy-website">Website</label><input id="buy-website" name="website" tabindex="-1" autocomplete="off"></div>
+    <label class="buy-agree"><input type="checkbox" name="agree" required> I understand the pass is for one person, starts on the day I chose, and isn't refundable once used.</label>
+    <div class="form-actions"><button class="btn btn-solid" type="submit">Pay <span data-buy-price>₱400</span> <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="form-note">You'll pay on Xendit's secure page.</p></div>
+    <p class="form-status" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
+<script src="assets/checkout.js" defer></script>
 
 <section id="memberships" aria-labelledby="members-title">
   <div class="section-head">
