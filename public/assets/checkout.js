@@ -16,10 +16,14 @@
   // Today in Cebu, so the earliest day matches what the Worker accepts.
   var cebu = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   dateInput.min = cebu;
+  // Up to 60 days ahead, the same limit the Worker enforces.
+  dateInput.max = new Date(Date.now() + 8 * 3600e3 + 60 * 86400e3).toISOString().slice(0, 10);
 
   function track(name, params) {
     try { if (window.fbq) window.fbq("track", name, params); } catch (e) {}
-    (window.dataLayer = window.dataLayer || []).push({ event: "begin_checkout", currency: "PHP", value: params.value, items: [{ item_name: params.content_name }] });
+    var dl = (window.dataLayer = window.dataLayer || []);
+    dl.push({ ecommerce: null }); // GA4: clear the previous ecommerce object first
+    dl.push({ event: "begin_checkout", ecommerce: { currency: "PHP", value: params.value, items: [{ item_id: params.item_id, item_name: params.content_name, price: params.value, quantity: 1 }] } });
   }
   function show(key) {
     dialog.querySelector("[data-buy-title]").textContent = NAMES[key];
@@ -57,7 +61,7 @@
     button.disabled = true;
     status.textContent = "Opening the secure payment page…";
     var pass = select.value;
-    track("InitiateCheckout", { content_name: NAMES[pass], currency: "PHP", value: Number(PRICES[pass].replace(/\D/g, "")) });
+    track("InitiateCheckout", { content_name: NAMES[pass], item_id: pass, currency: "PHP", value: Number(PRICES[pass].replace(/\D/g, "")) });
     fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

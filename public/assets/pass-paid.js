@@ -32,8 +32,11 @@
     try {
       if (!sessionStorage.getItem("paid-" + o.ref)) {
         sessionStorage.setItem("paid-" + o.ref, "1");
-        if (window.fbq) window.fbq("track", "Purchase", { currency: "PHP", value: o.amount, content_name: o.pass });
-        (window.dataLayer = window.dataLayer || []).push({ event: "purchase", transaction_id: o.ref, currency: "PHP", value: o.amount, items: [{ item_name: o.pass }] });
+        // eventID = the order reference, so a later server-side Conversions API event for the same order is deduplicated.
+        if (window.fbq) window.fbq("track", "Purchase", { currency: "PHP", value: o.amount, content_name: o.pass }, { eventID: o.ref });
+        var dl = (window.dataLayer = window.dataLayer || []);
+        dl.push({ ecommerce: null });
+        dl.push({ event: "purchase", ecommerce: { transaction_id: o.ref, currency: "PHP", value: o.amount, items: [{ item_name: o.pass, price: o.amount, quantity: 1 }] } });
       }
     } catch (e) {}
   }

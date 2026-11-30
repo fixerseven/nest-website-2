@@ -5,6 +5,8 @@ import worker, { validate, posPayload } from "./index.js";
 
 const env = { XENDIT_SECRET_KEY: "xnd_development_test", XENDIT_WEBHOOK_TOKEN: "tok123", ASSETS: { fetch: () => new Response("asset") } };
 const future = new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 10);
+const today = new Date().toISOString().slice(0, 10);
+const farOff = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
 const good = { pass: "day", name: "Ana Cruz", email: "ana@example.com", phone: "0917 123 4567", date: future, agree: true };
 
 function mockFetch(handler) {
@@ -15,11 +17,12 @@ function mockFetch(handler) {
 const post = (path, body, headers = {}) => new Request("https://nestworkspaces.com" + path, { method: "POST", headers, body: JSON.stringify(body) });
 
 test("validate rejects bad input and unknown passes", () => {
-  assert.equal(validate(good, "2026-01-01").errors.length, 0);
-  assert.ok(validate({ ...good, pass: "flexi7" }, "2026-01-01").errors.length);
-  assert.ok(validate({ ...good, date: "2020-01-01" }, "2026-01-01").errors.length);
-  assert.ok(validate({ ...good, agree: false }, "2026-01-01").errors.length);
-  assert.ok(validate({ ...good, phone: "abc" }, "2026-01-01").errors.length);
+  assert.equal(validate(good, today).errors.length, 0);
+  assert.ok(validate({ ...good, pass: "flexi7" }, today).errors.length);
+  assert.ok(validate({ ...good, date: "2020-01-01" }, today).errors.length);
+  assert.ok(validate({ ...good, agree: false }, today).errors.length);
+  assert.ok(validate({ ...good, date: farOff }, today).errors.length); // over 60 days ahead
+  assert.ok(validate({ ...good, phone: "abc" }, today).errors.length);
 });
 
 test("checkout charges the Worker's price, not the browser's", async () => {
@@ -40,6 +43,13 @@ test("checkout charges the Worker's price, not the browser's", async () => {
 test("checkout says so when Xendit isn't set up", async () => {
   const res = await worker.fetch(post("/api/checkout", good), { ASSETS: env.ASSETS });
   assert.equal(res.status, 503);
+});
+
+test("checkout is rate limited per visitor", async () => {
+  mockFetch(() => { throw new Error("should not call Xendit"); });
+  const limited = { ...env, CHECKOUT_LIMITER: { limit: async () => ({ success: false }) } };
+  const res = await worker.fetch(post("/api/checkout", good), limited);
+  assert.equal(res.status, 429);
 });
 
 test("webhook needs the callback token", async () => {

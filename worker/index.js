@@ -15,6 +15,7 @@ import { PASSES } from "./passes.js";
 const XENDIT = "https://api.xendit.co";
 const SITE = "https://nestworkspaces.com";
 const POS_INTAKE = "https://pos.nestworkspaces.com/api/intake/web";
+const MAX_DAYS_AHEAD = 60;
 
 export default {
   async fetch(request, env, ctx) {
@@ -61,7 +62,9 @@ export function validate(body, today) {
   if (name.length < 2) errors.push("Please enter your name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Please enter a valid email.");
   if (/[^0-9+()\-.\s]/.test(phone) || phone.replace(/\D/g, "").length < 7) errors.push("Please enter a mobile number, like 0917 123 4567.");
+  const latest = new Date(Date.parse(today + "T00:00:00Z") + MAX_DAYS_AHEAD * 86400e3).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) errors.push("Please choose the day you're coming in.");
+  else if (date > latest) errors.push(`Passes can be bought up to ${MAX_DAYS_AHEAD} days ahead.`);
   if (!body.agree) errors.push("Please agree to the pass terms.");
   return { errors, order: { pass: body.pass, item: pass, name, email, phone, date } };
 }
@@ -79,6 +82,12 @@ function reference() {
 
 async function checkout(request, env, url) {
   if (!env.XENDIT_SECRET_KEY) return json({ error: "Online payment isn't switched on yet. Message us to save a seat." }, 503);
+  // Rate limit per visitor (wrangler.jsonc "ratelimits"), against bots trying stolen cards.
+  if (env.CHECKOUT_LIMITER) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const { success } = await env.CHECKOUT_LIMITER.limit({ key: ip });
+    if (!success) return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
+  }
   let body;
   try { body = await request.json(); } catch { return json({ error: "Please fill in the form again." }, 400); }
   if (body.website) return json({ error: "Please try again." }, 400); // honeypot field bots fill in
