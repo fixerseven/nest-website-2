@@ -1,5 +1,5 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test worker/index.test.mjs" }
+  "scripts": { "test": "node --test worker/*.test.mjs" }
 }

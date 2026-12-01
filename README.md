@@ -32,7 +32,19 @@ Xendit emails the buyer a receipt. To switch it on, in Cloudflare → Workers �
 
 Then in Xendit → Settings → Webhooks, set the Invoices "paid" URL to `https://nestworkspaces.com/api/xendit/webhook`. Without the key, the Buy buttons show a "message us" note instead of taking payment.
 
-Tests: `node --test worker/index.test.mjs`.
+Tests: `npm test` (runs `node --test worker/*.test.mjs`).
+
+## Back office (owner and accounting)
+
+`/office` is a private page for the owner and the accountant: website pass orders with Xendit's fee, net and settlement for each, the Xendit balance, a CSV export for the books, and (owner only) refunds. It keeps no copy of the money: it reads Xendit live, and Nest POS stays the record of what was sold and who checked in. Match the two by the order ref (`NEST-YYMMDD-XXXXXX`). Code: `worker/office.js` and `worker/office-page.js`.
+
+Switching it on (once, in Cloudflare):
+
+1. Zero Trust → Access → Applications → Add a self-hosted application for `nestworkspaces.com/office` (and `nest-website-2.hungryhusky.workers.dev/office` for previews). Policy: Allow, emails = the owner and the accountant. Login method: Google or one-time PIN.
+2. Copy the application's "Application Audience (AUD) Tag".
+3. Worker `nest-website-2` → Settings → Variables: `OFFICE_ACCESS_TEAM` (the team name in `<team>.cloudflareaccess.com`), `OFFICE_ACCESS_AUD`, and `OFFICE_USERS` like `owner:you@example.com, accounting:books@example.com`.
+
+The Worker checks Access's signed token itself on every request, so if any of these is missing the page stays closed (403). The Xendit key it uses is `XENDIT_SECRET_KEY`, which needs read access to Invoices, Balance and Transactions, and write access to Refunds for the refund button.
 
 ## Search and sharing
 
