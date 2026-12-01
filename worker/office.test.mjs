@@ -2,7 +2,9 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import worker from "./index.js";
-import { parseUsers, verifyAccess, resetCertCache, joinOrders, totals, toCsv, dayBound } from "./office.js";
+import { parseUsers, verifyAccess, resetCertCache, joinOrders, totals, toCsv, dayBound, vatSplit, refundableWithoutOverride } from "./office.js";
+
+const cebuDay = (days) => new Date(Date.now() + 8 * 3600e3 + days * 86400e3).toISOString().slice(0, 10);
 
 const TEAM = "nestteam";
 const AUD = "aud123";
@@ -46,7 +48,7 @@ const get = async (path, email, extra = {}) => new Request("https://nestworkspac
 const INV = {
   id: "6750a1b2c3d4e5f6a7b8c9d0", external_id: "NEST-261201-ABC123", status: "PAID", amount: 400, paid_amount: 400,
   created: "2026-12-01T01:00:00.000Z", paid_at: "2026-12-01T01:05:00.000Z", payment_method: "EWALLET", payment_channel: "GCASH",
-  metadata: { pass: "day", name: "Ana Cruz", email: "ana@example.com", phone: "0917", first_day: "2026-12-02" },
+  metadata: { pass: "day", name: "Ana Cruz", email: "ana@example.com", phone: "0917", first_day: cebuDay(3) },
 };
 const TX = { id: "txn_1", type: "PAYMENT", reference_id: "NEST-261201-ABC123", product_id: "py_1", amount: 400, net_amount: 386.56,
   fee: { xendit_fee: 12, value_added_tax: 1.44 }, settlement_status: "PENDING", estimated_settlement_time: "2026-12-02T00:00:00Z" };
@@ -152,4 +154,31 @@ test("Cebu day bounds", () => {
 test("CSV escapes commas and quotes", () => {
   const rows = joinOrders([{ ...INV, metadata: { ...INV.metadata, name: 'Cruz, "Ana"' } }], []);
   assert.match(toCsv(rows), /"Cruz, ""Ana"""/);
+});
+
+test("VAT: prices include 12%, split for the books", () => {
+  assert.deepEqual(vatSplit(400), { vatable: 357.14, output_vat: 42.86 });
+  assert.deepEqual(vatSplit(1500), { vatable: 1339.29, output_vat: 160.71 });
+  const rows = joinOrders([INV], [TX]);
+  assert.equal(totals(rows).output_vat, 42.86);
+  assert.match(toCsv(rows), /400\.00,357\.14,42\.86/);
+});
+
+test("refund before the first day is fine; from the first day it needs an override and a note", async () => {
+  assert.equal(refundableWithoutOverride(cebuDay(1)), true);
+  assert.equal(refundableWithoutOverride(cebuDay(0)), false);
+  assert.equal(refundableWithoutOverride(""), false);
+  const started = { ...INV, metadata: { ...INV.metadata, first_day: cebuDay(0) } };
+  mockFetch((url) => {
+    if (url.endsWith(`/v2/invoices/${INV.id}`)) return Response.json(started);
+    if (url.endsWith("/refunds")) return Response.json({ id: "rfd_2", status: "PENDING" });
+    return new Response("", { status: 404 });
+  });
+  const send = async (b) => worker.fetch(await get("/office/api/refund", "boss@example.com", { method: "POST", headers: { Origin: "https://nestworkspaces.com", "Content-Type": "application/json" }, body: JSON.stringify({ invoice_id: INV.id, amount: 400, ...b }) }), env);
+  assert.equal((await send({})).status, 409);
+  assert.equal((await send({ override: true, note: "" })).status, 400);
+  assert.ok(!calls.some((c) => c.url.endsWith("/refunds")));
+  assert.equal((await send({ override: true, note: "Aircon broke, guest left" })).status, 200);
+  const payload = JSON.parse(calls.find((c) => c.url.endsWith("/refunds")).init.body);
+  assert.equal(payload.metadata.override, "yes");
 });

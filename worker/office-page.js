@@ -107,7 +107,8 @@ async function load() {
     const t = data.totals;
     $("tiles").innerHTML = [
       ["Paid orders", t.orders],
-      ["Gross sales", peso(t.gross)],
+      ["Gross sales (incl. VAT)", peso(t.gross)],
+      ["Output VAT 12%", peso(t.output_vat)],
       ["Xendit fees (incl. VAT)", peso(t.fees)],
       ["Refunded", peso(t.refunded)],
       ["Net to Nest", peso(t.net)],
@@ -141,12 +142,14 @@ function openDetail(r) {
   $("detailForm").innerHTML =
     "<h2>" + esc(r.ref) + "</h2><dl>" +
     [["Customer", r.name], ["Email", r.email], ["Phone", r.phone], ["Pass", r.pass], ["First day", r.first_day], ["Status", r.status],
-     ["Paid", cebu(r.paid_at)], ["Gross", peso(r.gross)], ["Xendit fee", peso(r.xendit_fee)], ["VAT on fee", peso(r.fee_vat)], ["Net", peso(r.net)],
+     ["Paid", cebu(r.paid_at)], ["Gross", peso(r.gross)], ["VATable / VAT", peso(r.vatable) + " / " + peso(r.output_vat)], ["Xendit fee", peso(r.xendit_fee)], ["VAT on fee", peso(r.fee_vat)], ["Net", peso(r.net)],
      ["Refunded", peso(r.refunded)], ["Method", r.method], ["Settlement", r.settlement + (r.settles_on ? " (" + cebu(r.settles_on).slice(0, 10) + ")" : "")],
      ["Xendit invoice", r.invoice_id]].map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
     (canRefund ? '<h2>Refund</h2><div class="bar" style="margin:0"><label>Amount <input id="ramt" type="number" min="1" step="0.01" max="' + (r.gross - r.refunded) + '" value="' + (r.gross - r.refunded) + '"></label>' +
       '<label>Reason <select id="rwhy"><option value="REQUESTED_BY_CUSTOMER">Customer asked</option><option value="CANCELLATION">Cancelled</option><option value="DUPLICATE">Paid twice</option><option value="OTHERS">Other</option></select></label>' +
       '<label style="flex:1">Note <input id="rnote" maxlength="200" placeholder="Why, for the books"></label></div>' +
+      (r.first_day && today < r.first_day ? '<p class="note">Before the first day, so refundable under the pass terms.</p>' :
+        '<p class="note err">The first day has started, so the pass may have been used. Refunding needs an override and a note.</p><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="rover"> Override: refund anyway</label>') +
       '<p class="note">Cancel or remove the pass in Nest POS too, so it can\\'t be used after the refund. Some payment methods (bank transfer, over the counter) can\\'t be refunded through Xendit.</p>' : "") +
     '<p id="rmsg"></p><div class="actions">' + (canRefund ? '<button type="button" class="warn" id="rgo">Refund</button>' : "") + '<button class="ghost">Close</button></div>';
   if (canRefund) $("rgo").onclick = () => doRefund(r);
@@ -161,7 +164,7 @@ async function doRefund(r) {
   $("rmsg").textContent = "Sending to Xendit…";
   try {
     const out = await api("/office/api/refund", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invoice_id: r.invoice_id, amount, reason: $("rwhy").value, note: $("rnote").value, attempt: Date.now() }) });
+      body: JSON.stringify({ invoice_id: r.invoice_id, amount, reason: $("rwhy").value, note: $("rnote").value, override: Boolean($("rover") && $("rover").checked), attempt: Date.now() }) });
     $("rmsg").textContent = "Refund " + out.status.toLowerCase() + ". It shows here once Xendit finishes it.";
   } catch (e) {
     $("rmsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>";

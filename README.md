@@ -42,9 +42,11 @@ Tests: `npm test` (runs `node --test worker/*.test.mjs`).
 
 Switching it on (once, in Cloudflare):
 
-1. Zero Trust → Access → Applications → Add a self-hosted application for `nestworkspaces.com/office` (and `nest-website-2.hungryhusky.workers.dev/office` for previews). Policy: Allow, emails = the owner and the accountant. Login method: Google or one-time PIN.
+1. Zero Trust → Access → Applications → Add a self-hosted application for `nestworkspaces.com/office` (and `nest-website-2.hungryhusky.workers.dev/office` for previews). Policy: Allow, emails = the owner and the accountant. Login method: One-time PIN (a code emailed to them; no Google account needed).
 2. Copy the application's "Application Audience (AUD) Tag".
 3. Worker `nest-website-2` → Settings → Variables: `OFFICE_ACCESS_TEAM` (the team name in `<team>.cloudflareaccess.com`), `OFFICE_ACCESS_AUD`, and `OFFICE_USERS` like `owner:you@example.com, accounting:books@example.com`.
+
+Rules built in (Nath, 2026-12-01): Nest is VAT-registered, so each order and the CSV split the price into VATable sales and 12% output VAT. Refunds are for passes not yet used: before the first day (Cebu time) the owner can refund straight away; from the first day on, it takes the Override tick and a written reason, and both are recorded with the refund in Xendit. Nest POS stays the accounting record (official receipts, day reports); this CSV is for checking Xendit's fees and settlements against it. Test with Xendit test keys (`xnd_development_...`) first.
 
 The Worker checks Access's signed token itself on every request, so if any of these is missing the page stays closed (403). The Xendit key it uses is `XENDIT_SECRET_KEY`, which needs read access to Invoices, Balance and Transactions, and write access to Refunds for the refund button.
 

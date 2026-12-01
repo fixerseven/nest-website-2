@@ -184,6 +184,7 @@ export function joinOrders(invoices, transactions) {
         pass: (PASSES[m.pass] || {}).name || m.pass || "",
         first_day: m.first_day || "",
         gross: paid ? gross : 0,
+        ...vatSplit(paid ? gross : 0),
         amount: num(inv.amount),
         method: [inv.payment_method, inv.payment_channel].filter(Boolean).join(" / "),
         xendit_fee: num(fee.xendit_fee),
@@ -198,12 +199,19 @@ export function joinOrders(invoices, transactions) {
     .sort((a, b) => String(b.paid_at || b.created).localeCompare(String(a.paid_at || a.created)));
 }
 
+// Nest is VAT-registered (Nath, 2026-12-01): pass prices include 12% VAT.
+export function vatSplit(gross) {
+  const vatable = Math.round((gross / 1.12) * 100) / 100;
+  return { vatable, output_vat: Math.round((gross - vatable) * 100) / 100 };
+}
+
 export function totals(rows) {
   const paid = rows.filter((r) => r.status === "PAID");
   const sum = (k) => paid.reduce((s, r) => s + r[k], 0);
   return {
     orders: paid.length,
     gross: sum("gross"),
+    output_vat: Math.round(sum("output_vat") * 100) / 100,
     fees: sum("xendit_fee") + sum("fee_vat"),
     refunded: sum("refunded"),
     net: sum("net") - sum("refunded"),
@@ -224,7 +232,9 @@ const CSV_COLUMNS = [
   ["Email", (r) => r.email],
   ["Pass", (r) => r.pass],
   ["First day", (r) => r.first_day],
-  ["Gross (PHP)", (r) => r.gross.toFixed(2)],
+  ["Gross incl. VAT (PHP)", (r) => r.gross.toFixed(2)],
+  ["VATable sales", (r) => r.vatable.toFixed(2)],
+  ["Output VAT 12%", (r) => r.output_vat.toFixed(2)],
   ["Xendit fee", (r) => r.xendit_fee.toFixed(2)],
   ["VAT on fee", (r) => r.fee_vat.toFixed(2)],
   ["Withholding", (r) => r.withholding.toFixed(2)],
@@ -255,6 +265,13 @@ async function balance(env) {
   return out;
 }
 
+// True before the pass's first day in Cebu. Unknown first day counts as started (needs an override).
+export function refundableWithoutOverride(firstDay, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDay)) return false;
+  const today = new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
+  return today < firstDay;
+}
+
 async function refund(request, env, user) {
   if (!user.can.refund) return reply({ error: "Only the owner can refund." }, 403);
   let body;
@@ -262,7 +279,8 @@ async function refund(request, env, user) {
   const invoiceId = String(body.invoice_id || "");
   const amount = Math.round(num(body.amount) * 100) / 100;
   const reason = REFUND_REASONS.includes(body.reason) ? body.reason : "OTHERS";
-  const note = String(body.note || "").slice(0, 200);
+  const note = String(body.note || "").trim().slice(0, 200);
+  const override = body.override === true;
   if (!/^[0-9a-f]{24}$/i.test(invoiceId)) return reply({ error: "Unknown invoice." }, 400);
 
   // Check the invoice is a paid website order and the amount isn't more than was paid.
@@ -272,6 +290,12 @@ async function refund(request, env, user) {
   if (!/^NEST-/.test(inv.external_id || "") || (inv.status !== "PAID" && inv.status !== "SETTLED")) return reply({ error: "Only paid website orders can be refunded here." }, 400);
   const paid = num(inv.paid_amount || inv.amount);
   if (!(amount > 0) || amount > paid) return reply({ error: `Refund must be more than ₱0 and at most ₱${paid}.` }, 400);
+  // Policy (Nath, 2026-12-01): refund before the pass is used, i.e. before its first day (Cebu time).
+  // From the first day on, the owner can still refund with an override and a written reason.
+  const firstDay = (inv.metadata || {}).first_day || "";
+  const late = !refundableWithoutOverride(firstDay);
+  if (late && !override) return reply({ error: "This pass's first day has started, so it may have been used. Tick Override and write why to refund anyway.", needs_override: true }, 409);
+  if (late && note.length < 5) return reply({ error: "An override needs a note saying why." }, 400);
 
   const out = await xendit(env, "/refunds", {
     method: "POST",
@@ -282,11 +306,11 @@ async function refund(request, env, user) {
       currency: "PHP",
       reason,
       reference_id: `${inv.external_id}-R`,
-      metadata: { by: user.email, note },
+      metadata: { by: user.email, note, override: late ? "yes" : "no" },
     }),
   });
   const data = await out.json().catch(() => ({}));
-  console.log("office refund", JSON.stringify({ by: user.email, ref: inv.external_id, amount, reason, note, status: out.status, refund_id: data.id }));
+  console.log("office refund", JSON.stringify({ by: user.email, ref: inv.external_id, amount, reason, note, override: late, status: out.status, refund_id: data.id }));
   if (!out.ok) return reply({ error: data.message || "Xendit refused the refund.", code: data.error_code || "" }, 502);
   return reply({ ok: true, refund_id: data.id, status: data.status });
 }
