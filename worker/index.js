@@ -3,6 +3,7 @@
 //   POST /api/checkout         makes a Xendit invoice for one pass and returns its payment page URL
 //   GET  /api/order?ref=...    tells the thank-you page whether that order is paid
 //   POST /api/xendit/webhook   Xendit calls this when an invoice is paid or expires
+//   /office                    private back office for the owner and accounting (worker/office.js)
 //
 // Secrets (set with `npx wrangler secret put NAME` or in the Cloudflare dashboard, never in the repo):
 //   XENDIT_SECRET_KEY     Xendit secret API key (xnd_development_... while testing, xnd_production_... live)
@@ -14,6 +15,7 @@
 //   TURNSTILE_SECRET      Cloudflare Turnstile secret; when set, checkout needs a passed Turnstile check
 //                         (the site key goes in build.py TURNSTILE_SITE_KEY)
 import { CLOSED_DAYS, PASSES } from "./passes.js";
+import { office } from "./office.js";
 
 const XENDIT = "https://api.xendit.co";
 const SITE = "https://nestworkspaces.com";
@@ -24,6 +26,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
+      if (url.pathname === "/office" || url.pathname.startsWith("/office/")) return await office(request, env);
       if (url.pathname === "/api/checkout" && request.method === "POST") return await checkout(request, env, url);
       if (url.pathname === "/api/order" && request.method === "GET") return await order(url, env);
       if (url.pathname === "/api/xendit/webhook" && request.method === "POST") return await webhook(request, env, ctx);

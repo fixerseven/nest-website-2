@@ -34,7 +34,21 @@ Then in Xendit → Settings → Webhooks, set the Invoices "paid" URL to `https:
 
 Closed days (holidays, Entire Studio events) go in `CLOSED_DAYS` in `worker/passes.js`; checkout refuses them as a first day. Checkout allows 5 starts a minute per visitor; for a bot check, add a Cloudflare Turnstile widget, put its site key in `TURNSTILE_SITE_KEY` in build.py and its secret in the Worker secret `TURNSTILE_SECRET`. The pass terms, refund rules and privacy notice are `src/pages/terms.html`.
 
-Tests: `node --test worker/index.test.mjs`.
+Tests: `npm test` (runs `node --test worker/*.test.mjs`).
+
+## Back office (owner and accounting)
+
+`/office` is a private page for the owner and the accountant: website pass orders with Xendit's fee, net and settlement for each, the Xendit balance, a CSV export for the books, and (owner only) refunds. It keeps no copy of the money: it reads Xendit live, and Nest POS stays the record of what was sold and who checked in. Match the two by the order ref (`NEST-YYMMDD-XXXXXX`). Code: `worker/office.js` and `worker/office-page.js`.
+
+Switching it on (once, in Cloudflare):
+
+1. Zero Trust → Access → Applications → Add a self-hosted application for `nestworkspaces.com/office` (and `nest-website-2.hungryhusky.workers.dev/office` for previews). Policy: Allow, emails = the owner and the accountant. Login method: One-time PIN (a code emailed to them; no Google account needed).
+2. Copy the application's "Application Audience (AUD) Tag".
+3. Worker `nest-website-2` → Settings → Variables: `OFFICE_ACCESS_TEAM` (the team name in `<team>.cloudflareaccess.com`), `OFFICE_ACCESS_AUD`, and `OFFICE_USERS` like `owner:you@example.com, accounting:books@example.com`.
+
+Rules built in (Nath, 2026-12-01): Nest is VAT-registered, so each order and the CSV split the price into VATable sales and 12% output VAT. Refunds are for passes not yet used: before the first day (Cebu time) the owner can refund straight away; from the first day on, it takes the Override tick and a written reason, and both are recorded with the refund in Xendit. Nest POS stays the accounting record (official receipts, day reports); this CSV is for checking Xendit's fees and settlements against it. Test with Xendit test keys (`xnd_development_...`) first.
+
+The Worker checks Access's signed token itself on every request, so if any of these is missing the page stays closed (403). The Xendit key it uses is `XENDIT_SECRET_KEY`, which needs read access to Invoices, Balance and Transactions, and write access to Refunds for the refund button.
 
 ## Search and sharing
 
