@@ -71,7 +71,8 @@ hero: photo
     <div class="field"><label for="buy-name">Name</label><input id="buy-name" name="name" autocomplete="name" required></div>
     <div class="form-row"><div class="field"><label for="buy-email">Email</label><input id="buy-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="buy-phone">Mobile</label><input id="buy-phone" name="phone" type="tel" autocomplete="tel" required></div></div>
     <div class="hp" aria-hidden="true"><label for="buy-website">Website</label><input id="buy-website" name="website" tabindex="-1" autocomplete="off"></div>
-    <label class="buy-agree"><input type="checkbox" name="agree" required> I understand the pass is for one person, starts on the day I chose, and isn't refundable once used.</label>
+    <label class="buy-agree"><input type="checkbox" name="agree" required> <span>I agree to the <a href="terms.html#passes" target="_blank" rel="noopener">pass terms</a> and <a href="terms.html#privacy" target="_blank" rel="noopener">privacy notice</a>: the pass is for one person, starts on the day I chose, and isn't refundable once used.</span></label>
+    {{turnstile}}
     <div class="form-actions"><button class="btn btn-solid" type="submit">Pay <span data-buy-price>₱400</span> {{arrow}}</button><p class="form-note">You'll pay on Xendit's secure page.</p></div>
     <p class="form-status" role="status" aria-live="polite"></p>
   </form>

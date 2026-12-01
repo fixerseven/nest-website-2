@@ -45,6 +45,29 @@ test("checkout says so when Xendit isn't set up", async () => {
   assert.equal(res.status, 503);
 });
 
+test("closed days are refused", () => {
+  assert.ok(validate({ ...good, date: future }, today, [future]).errors.join(" ").includes("closed"));
+  assert.equal(validate({ ...good, date: future }, today, []).errors.length, 0);
+});
+
+test("Turnstile is required once its secret is set", async () => {
+  const calls = mockFetch((url) => url.includes("turnstile") ? Response.json({ success: false }) : Response.json({ invoice_url: "x" }));
+  const res = await worker.fetch(post("/api/checkout", { ...good, "cf-turnstile-response": "tok" }), { ...env, TURNSTILE_SECRET: "s" });
+  assert.equal(res.status, 400);
+  assert.equal(calls.length, 1);
+});
+
+test("paid orders go to the POS orders endpoint with the shared secret when set", async () => {
+  const inv = { id: "inv_1", external_id: "NEST-261130-ABC123", status: "PAID", amount: 400, metadata: { pass: "day", first_day: future, name: "Ana", phone: "0917", email: "a@b.co" } };
+  const calls = mockFetch((url) => url.includes("/v2/invoices/") ? Response.json(inv) : new Response("ok", { status: 201 }));
+  const res = await worker.fetch(post("/api/xendit/webhook", { id: "inv_1", external_id: inv.external_id, status: "PAID" }, { "x-callback-token": "tok123" }),
+    { ...env, POS_ORDERS_URL: "https://pos.example/api/intake/order", POS_ORDERS_TOKEN: "shh" });
+  assert.equal(res.status, 200);
+  assert.equal(calls[1].url, "https://pos.example/api/intake/order");
+  assert.equal(calls[1].init.headers["X-Nest-Token"], "shh");
+  assert.equal(JSON.parse(calls[1].init.body).order.first_day, future);
+});
+
 test("checkout is rate limited per visitor", async () => {
   mockFetch(() => { throw new Error("should not call Xendit"); });
   const limited = { ...env, CHECKOUT_LIMITER: { limit: async () => ({ success: false }) } };

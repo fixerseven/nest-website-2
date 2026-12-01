@@ -5,3 +5,10 @@ export const PASSES = {
   owl:     { name: "Owl Pass",          price: 550,  detail: "24 hours" },
   week:    { name: "Week Pass",         price: 1500, detail: "7 days in a row, 7 AM to 1 AM" },
 };
+
+// Days the space is closed or booked out (Entire Studio events, holidays), as YYYY-MM-DD.
+// Checkout refuses these as a first day. Add a date here and merge to block it.
+export const CLOSED_DAYS = [
+  "2026-12-25",
+  "2027-01-01",
+];

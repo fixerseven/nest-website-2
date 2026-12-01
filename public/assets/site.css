@@ -692,3 +692,9 @@ html.lenis { scroll-behavior: auto; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .paid-card { max-width: 640px; }
 .paid-card .rates { margin-top: 28px; }
+.terms { padding: 0 var(--gutter) var(--space); }
+.terms h1 { font-family: var(--serif); font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 380; letter-spacing: -0.04em; line-height: 1; }
+.terms ul { padding-left: 1.2em; display: grid; gap: .6em; }
+.terms h2 { scroll-margin-top: 96px; }
+.buy-agree a { color: inherit; }
+.cf-turnstile { min-height: 65px; }
