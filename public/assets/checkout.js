@@ -67,7 +67,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         pass: pass, date: val("date"), name: val("name"), email: val("email"), phone: val("phone"),
-        website: val("website"), agree: form.querySelector('[name="agree"]').checked
+        website: val("website"), agree: form.querySelector('[name="agree"]').checked,
+        "cf-turnstile-response": val("cf-turnstile-response")
       })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
@@ -76,6 +77,7 @@
       });
     }).catch(function (err) {
       button.disabled = false;
+      try { if (window.turnstile) window.turnstile.reset(); } catch (e) {}
       status.textContent = (err && err.message && !/fetch/i.test(err.message) ? err.message : "We couldn't reach the payment page.") +
         " You can also message us on Messenger or call (0945) 451 0789 to save a seat.";
     });

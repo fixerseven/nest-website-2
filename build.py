@@ -32,6 +32,9 @@ FORM_KEY = ""
 # The POS endpoint that files Find your space requests as leads (Quotes & Invoices → Leads).
 POS_INTAKE_URL = "https://pos.nestworkspaces.com/api/intake/web"
 MESSENGER = "https://m.me/nestworkspacesph"
+# Cloudflare Turnstile site key for the Buy a pass checkout (Cloudflare → Turnstile → add the site).
+# Public, so it lives here; its secret goes in the Worker secret TURNSTILE_SECRET. Empty = no check.
+TURNSTILE_SITE_KEY = ""
 MAPS = "https://www.google.com/maps/search/?api=1&amp;query=Nest%20Workspaces%20Horizons%20101%20Gen.%20Maxilom%20Ave%20Cebu%20City"
 SOCIALS = ["https://www.instagram.com/nestworkspacesph/", "https://www.facebook.com/nestworkspacesph"]
 
@@ -361,6 +364,7 @@ def footer(name):
   <div class="footer-base">
     <p>© <span data-year>{date.today().year}</span> Nest Workspaces</p>
     <a href="faq.html">FAQ</a>
+    <a href="terms.html">Terms and privacy</a>
     <a href="{MESSENGER}">Message us</a>
   </div>
 </footer>
@@ -390,6 +394,10 @@ def expand(body):
     body = re.sub(r"\{\{fit:(\w+)\}\}", lambda m: fit_cta(m.group(1)), body)
     body = body.replace("{{arrow}}", ARROW).replace("{{status}}", status_line())
     body = body.replace("{{email}}", EMAIL).replace("{{form_key}}", FORM_KEY).replace("{{pos_intake}}", POS_INTAKE_URL)
+    body = body.replace("{{turnstile}}", (
+        f'<div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-size="flexible"></div>'
+        '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>')
+        if TURNSTILE_SITE_KEY else "")
     # Keep the closing dash of a title ("Nest —") on the same line as its last word.
     body = re.sub(r" —(?=</h[1-3]>|<span)", "&nbsp;—", body)
     # Keep times together ("1 AM" never splits across lines).

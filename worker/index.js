@@ -8,9 +8,12 @@
 //   XENDIT_SECRET_KEY     Xendit secret API key (xnd_development_... while testing, xnd_production_... live)
 //   XENDIT_WEBHOOK_TOKEN  the "Webhook verification token" from Xendit → Settings → Webhooks
 // Optional variables:
-//   POS_ORDERS_URL        where paid orders are sent (default: the POS web intake, filed as a lead)
-//   POS_ORDERS_TOKEN      shared secret sent to the POS as the X-Nest-Token header
-import { PASSES } from "./passes.js";
+//   POS_ORDERS_URL        where paid orders are sent: https://pos.nestworkspaces.com/api/intake/order
+//                         records each as a POS sale with a pass code. Unset: filed as a lead instead.
+//   POS_ORDERS_TOKEN      secret shared with the POS (its WEB_ORDERS_TOKEN), sent as X-Nest-Token
+//   TURNSTILE_SECRET      Cloudflare Turnstile secret; when set, checkout needs a passed Turnstile check
+//                         (the site key goes in build.py TURNSTILE_SITE_KEY)
+import { CLOSED_DAYS, PASSES } from "./passes.js";
 
 const XENDIT = "https://api.xendit.co";
 const SITE = "https://nestworkspaces.com";
@@ -51,7 +54,7 @@ function origin(url) {
 
 const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
 
-export function validate(body, today) {
+export function validate(body, today, closedDays = CLOSED_DAYS) {
   const pass = PASSES[body.pass];
   const name = clean(body.name, 80);
   const email = clean(body.email, 120);
@@ -65,6 +68,7 @@ export function validate(body, today) {
   const latest = new Date(Date.parse(today + "T00:00:00Z") + MAX_DAYS_AHEAD * 86400e3).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) errors.push("Please choose the day you're coming in.");
   else if (date > latest) errors.push(`Passes can be bought up to ${MAX_DAYS_AHEAD} days ahead.`);
+  else if (closedDays.includes(date)) errors.push("We're closed that day. Please choose another day.");
   if (!body.agree) errors.push("Please agree to the pass terms.");
   return { errors, order: { pass: body.pass, item: pass, name, email, phone, date } };
 }
@@ -91,6 +95,9 @@ async function checkout(request, env, url) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "Please fill in the form again." }, 400); }
   if (body.website) return json({ error: "Please try again." }, 400); // honeypot field bots fill in
+  if (env.TURNSTILE_SECRET && !(await turnstileOk(env, body["cf-turnstile-response"], request))) {
+    return json({ error: "Please complete the security check and try again." }, 400);
+  }
   const { errors, order } = validate(body, manilaToday());
   if (errors.length) return json({ error: errors.join(" ") }, 400);
 
@@ -119,6 +126,18 @@ async function checkout(request, env, url) {
     return json({ error: "We couldn't start the payment. Please try again in a minute, or message us." }, 502);
   }
   return json({ ref, invoice_url: data.invoice_url });
+}
+
+async function turnstileOk(env, token, request) {
+  if (!token) return false;
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("response", String(token).slice(0, 2048));
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip) form.append("remoteip", ip);
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+  const data = await res.json().catch(() => ({}));
+  return data.success === true;
 }
 
 async function findInvoice(env, ref) {
