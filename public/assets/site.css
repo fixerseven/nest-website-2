@@ -676,3 +676,25 @@ html.lenis { scroll-behavior: auto; }
   .faq-list details > div { overflow: hidden; }
   .faq-list summary::after { transition: transform .5s cubic-bezier(.19, 1, .22, 1); }
 }
+
+/* ---------- Buy a pass online (coworking.html, assets/checkout.js) ---------- */
+.rate.buyable { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto auto; }
+.btn-buy { min-height: 36px; padding: 0 16px; font-size: 14px; align-self: center; }
+@media (max-width: 600px) { .rate.buyable { grid-template-columns: 1fr auto; } .rate.buyable .btn-buy { grid-column: 1 / -1; grid-row: 3; justify-self: start; } }
+.no-checkout .btn-buy { display: none; }
+.buy-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: var(--radius); background: var(--bg); color: var(--ink); box-shadow: 0 24px 80px rgba(8, 43, 50, .28); }
+.buy-dialog::backdrop { background: rgba(8, 43, 50, .55); }
+.buy-dialog form { padding: clamp(24px, 4vw, 36px); }
+.buy-head { display: flex; justify-content: space-between; align-items: center; }
+.buy-close { width: 40px; height: 40px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.buy-agree { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 14px; color: var(--ink-2); }
+.buy-agree input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--ink); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.paid-card { max-width: 640px; }
+.paid-card .rates { margin-top: 28px; }
+.terms { padding: 0 var(--gutter) var(--space); }
+.terms h1 { font-family: var(--serif); font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 380; letter-spacing: -0.04em; line-height: 1; }
+.terms ul { padding-left: 1.2em; display: grid; gap: .6em; }
+.terms h2 { scroll-margin-top: 96px; }
+.buy-agree a { color: inherit; }
+.cf-turnstile { min-height: 65px; }

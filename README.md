@@ -17,6 +17,25 @@ Pages are generated. Edit the sources, then rebuild:
 - `public/assets/site.css` and `site.js`: styles and behaviour, edited directly.
 - `source-photos/`: original photos (JPG), not published. The build writes WebP copies to `public/img/` at full size and 800 and 1200 px wide, and points every `<img src="img/<name>.jpg">` at them with a `srcset` so phones load a smaller file. Add a photo here and reference it as `img/<name>.jpg`. Needs Pillow (`pip install pillow`); photos that haven't changed are skipped.
 
+## Online pass sales (Xendit)
+
+The Day, Owl and Week Passes can be bought online from the Coworking page. The site is still static, plus a small Worker script (`worker/index.js`, set as `main` in `wrangler.jsonc`) that only answers `/api/*`:
+
+- `POST /api/checkout` makes a Xendit invoice and sends the buyer to Xendit's payment page (GCash, Maya, cards and whatever else is switched on in the Xendit dashboard). Prices come from `worker/passes.js`, never from the browser; change a price there and in `src/pages/coworking.html` together.
+- `POST /api/xendit/webhook` is called by Xendit when an invoice is paid. The Worker checks the callback token, reads the invoice back from Xendit, and sends the order to the POS. With `POS_ORDERS_URL` set to `https://pos.nestworkspaces.com/api/intake/order` (and `POS_ORDERS_TOKEN` equal to the POS's `WEB_ORDERS_TOKEN`), the POS records a sale, issues a pass code, emails it to the buyer and lists the order on Check-ins. Without them, the order is filed in the POS Leads tab as "PAID ONLINE".
+- `GET /api/order?ref=...` lets the thank-you page (`pass-paid.html`) show the order.
+
+Xendit emails the buyer a receipt. To switch it on, in Cloudflare → Workers → nest-website-2 → Settings → Variables and Secrets, add these as **secrets** (never commit them):
+
+- `XENDIT_SECRET_KEY`: Xendit → Settings → API keys (a `xnd_development_...` key to test, `xnd_production_...` to go live). Money-in write permission is enough.
+- `XENDIT_WEBHOOK_TOKEN`: Xendit → Settings → Webhooks → "Webhook verification token".
+
+Then in Xendit → Settings → Webhooks, set the Invoices "paid" URL to `https://nestworkspaces.com/api/xendit/webhook`. Without the key, the Buy buttons show a "message us" note instead of taking payment.
+
+Closed days (holidays, Entire Studio events) go in `CLOSED_DAYS` in `worker/passes.js`; checkout refuses them as a first day. Checkout allows 5 starts a minute per visitor; for a bot check, add a Cloudflare Turnstile widget, put its site key in `TURNSTILE_SITE_KEY` in build.py and its secret in the Worker secret `TURNSTILE_SECRET`. The pass terms, refund rules and privacy notice are `src/pages/terms.html`.
+
+Tests: `node --test worker/index.test.mjs`.
+
 ## Search and sharing
 
 build.py writes the SEO parts of every page: title, description, canonical URL, Open Graph and X (Twitter) share tags, and schema.org data (the business with its hours, address and prices, breadcrumbs, FAQ questions on the FAQ page, and article data on stories). Keep the `BUSINESS` facts in build.py in step with the page copy.
