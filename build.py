@@ -372,6 +372,29 @@ def footer(name):
 """
 
 
+# Google rating and a few real reviews, shown beside the booking prompts with {{reviews}}.
+# Copied from the public Google listing on 2026-12-09; refresh the rating and count now and then.
+GOOGLE_RATING = "4.6"
+GOOGLE_COUNT = "74"
+GOOGLE_LISTING = "https://www.google.com/maps/place/?q=place_id:ChIJLay5t5VoHIoR5irUP1xqf-4"
+# (quote, reviewer as Google shows them, first name and initial)
+REVIEWS = [
+    ("My go-to workspace for the long grinds. From college to medical school, whenever major exams roll around, I always choose Nest.", "Jesseu C."),
+    ("The nest offers the best space for freelancers like me. Super clean, staff is superbly nice and accommodating.", "Trish J."),
+    ("A productive, cozy, and welcoming workspace. Clean, spacious, and thoughtfully designed, perfect for deep work or meetings.", "John Paul C."),
+]
+
+
+def reviews_strip():
+    stars = '<span class="stars" aria-hidden="true">★★★★★</span>'
+    quotes = "".join(f'<figure class="review">{stars}<blockquote><p>“{q}”</p></blockquote><figcaption>{who} · Google review</figcaption></figure>'
+                     for q, who in REVIEWS)
+    return (f'<section class="reviews" aria-label="What members say">'
+            f'<a class="rating" href="{GOOGLE_LISTING}"><strong>{GOOGLE_RATING}</strong>'
+            f'<span class="stars" aria-hidden="true">★</span><span>{GOOGLE_COUNT} Google reviews · SunStar Best Coworking Space in Cebu</span></a>'
+            f'<div class="review-grid">{quotes}</div></section>')
+
+
 # Inline "Find your space" boxes for articles: {{fit:work}} and so on. (goal, heading, line, button)
 FIT_CTA = {
     "work": ("Not sure which pass fits?", "Answer a few quick questions and we'll match you with a Day Pass, Flexi Pass, membership or office.", "Find your space"),
@@ -389,6 +412,7 @@ def fit_cta(goal):
 
 def expand(body):
     body = re.sub(r"\{\{fit:(\w+)\}\}", lambda m: fit_cta(m.group(1)), body)
+    body = body.replace("{{reviews}}", reviews_strip())
     body = body.replace("{{arrow}}", ARROW).replace("{{status}}", status_line())
     body = body.replace("{{email}}", EMAIL).replace("{{form_key}}", FORM_KEY).replace("{{pos_intake}}", POS_INTAKE_URL)
     # Keep the closing dash of a title ("Nest —") on the same line as its last word.
