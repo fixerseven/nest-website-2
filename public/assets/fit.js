@@ -202,6 +202,17 @@
   // Book a tour links arrive with ?tour; links from a service page can skip the first question with ?goal=work.
   var params = new URLSearchParams(window.location.search);
   var TOUR = params.has("tour");
+  // "Ask about memberships" and similar links say what the visitor was looking at: ?interest=Hotdesk%20Membership.
+  var INTEREST = (params.get("interest") || "").replace(/[<>&"]/g, "").slice(0, 80);
+  function push(ev) { (window.dataLayer = window.dataLayer || []).push(ev); }
+  // Rough peso value of a request, for GA4 and Meta: the estimate if there is one, else the starting price.
+  function worth(r) {
+    var find = function (t) { var m = (t || "").replace(/,/g, "").match(/₱(\d+)/); return m ? Number(m[1]) : 0; };
+    return find(r.estimate) || find(PICKS[r.main].price);
+  }
+  function source() {
+    try { return window.nestSource ? window.nestSource().summary : ""; } catch (e) { return ""; }
+  }
 
   function steps() {
     return QUESTIONS.filter(function (q) {
@@ -250,6 +261,7 @@
     stage.querySelectorAll(".fit-opt").forEach(function (b) {
       b.addEventListener("click", function () {
         if (q.id === "goal" && answers.goal !== b.getAttribute("data-value")) answers = {};
+        if (q.id === "goal") push({ event: "fit_start", goal: b.getAttribute("data-value") });
         answers[q.id] = b.getAttribute("data-value");
         history.push(index);
         showQuestion(index + 1);
@@ -287,6 +299,7 @@
   function showResult() {
     var r = recommend(answers);
     var list = steps();
+    push({ event: "fit_result", goal: answers.goal, recommendation: PICKS[r.main].name, value: worth(r), currency: "PHP" });
     progress(list.length, list.length + 1);
     if (count) count.textContent = "Your match";
     setPhoto("done");
@@ -294,6 +307,7 @@
     stage.innerHTML =
       '<div class="fit-result">' +
       '<h2 class="h-md">' + (r.main === "tour" ? "Come see the space." : "Here\'s what fits.") + "</h2>" +
+      (INTEREST ? '<p class="muted">You asked about: ' + INTEREST + ". We\'ll cover it when we reply.</p>" : "") +
       card(r.main, "is-main") +
       (r.main === "tour" ? "" : '<p class="fit-estimate">' + (r.estimate ? r.estimate + " " : "") + "Students get 10% off. PWD and senior citizens get 20% off." +
         (TOUR ? " We'll show you around when you come in." : "") + "</p>") +
@@ -301,7 +315,7 @@
       '<details class="fit-answers"><summary>Your answers</summary><ul>' + answered + "</ul></details>" +
       "</div>" +
       '<form class="form fit-send" novalidate>' +
-      '<h3 class="h-md">Send this to Nest</h3><p class="muted">A few details and we\'ll reply with availability.</p>' +
+      '<h3 class="h-md">Send this to Nest</h3><p class="muted">A few details and we\'ll reply with availability. It\'s free to ask and there\'s nothing to pay until you confirm.</p>' +
       FIELDS.map(function (f, i) {
         var input = f.type === "textarea"
           ? '<textarea id="fit-' + f.name + '" name="' + f.name + '"></textarea>'
@@ -367,6 +381,8 @@
       "Recommended: " + main.name + " (" + main.price + ")",
       r.alt ? "Also suggested: " + PICKS[r.alt].name + " (" + PICKS[r.alt].price + ")" : null,
       r.estimate ? "Estimate: " + r.estimate : null,
+      INTEREST ? "Asked about: " + INTEREST : null,
+      source() ? "Came from: " + source() : null,
       "",
       "Answers:"
     ].concat(summary().map(function (s) { return "- " + s[0] + " " + s[1]; })).concat([
@@ -383,8 +399,10 @@
     var subject = (tour ? "Tour request: " : "Find your space: ") + main.name + " for " + v("name");
     // Count a sent form as a Lead when the Meta Pixel is on the page.
     function lead() {
-      if (window.fbq) window.fbq("track", "Lead");
-      (window.dataLayer = window.dataLayer || []).push({ event: "generate_lead", form: "find_your_space" });
+      var p = { content_name: "find_your_space", value: worth(r), currency: "PHP" };
+      if (window.nestTrack) return window.nestTrack("Lead", p);
+      if (window.fbq) window.fbq("track", "Lead", p);
+      push({ event: "generate_lead", form: "find_your_space", value: p.value, currency: "PHP" });
     }
 
     var esc = function (t) { return t.replace(/[<>&"]/g, ""); };
@@ -398,8 +416,9 @@
       focusStage();
     }
 
+    // Opening an email app isn't a sent request, so it isn't counted as a Lead.
     function mailto() {
-      lead();
+      push({ event: "lead_email_opened", form: "find_your_space" });
       window.location.href = "mailto:" + TO + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n") + "\n");
       button.disabled = false;
       status.textContent = "Your email app should open with this filled in. If it doesn't, email " + TO + " directly.";
@@ -416,7 +435,7 @@
           name: v("name"), phone: v("phone"), email: v("email"),
           goal: answers.goal,
           recommendation: main.name + " (" + main.price + ")",
-          date: v("date"), time: v("time"), message: lines.join("\n")
+          date: v("date"), time: v("time"), source: source(), message: lines.join("\n")
         })
       }).then(function (res) { return res.ok; }).catch(function () { return false; });
     }
@@ -450,6 +469,7 @@
   var goal = params.get("goal");
   if (goal && QUESTIONS[0].opts.some(function (o) { return o[0] === goal; })) {
     answers.goal = goal;
+    push({ event: "fit_start", goal: goal });
     history.push(0);
     showQuestion(1);
   } else {

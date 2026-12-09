@@ -188,7 +188,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <div class="form-row"><div class="field"><label for="ev-type">Type of event</label><select id="ev-type" name="interest" required><option>Launch</option><option>Workshop or class</option><option>Talk or screening</option><option>Party</option><option>Other</option></select></div><div class="field"><label for="ev-date">Date</label><input id="ev-date" name="date" type="date" required></div></div>
     <div class="form-row"><div class="field"><label for="ev-guests">Guests</label><div class="stepper"><input id="ev-guests" name="guests" type="number" inputmode="numeric" min="1" max="100" value="40"><button type="button" data-step="-1" aria-label="One fewer">−</button><button type="button" data-step="1" aria-label="One more">+</button></div></div><div class="field"><label for="ev-hours">Hours</label><div class="stepper"><input id="ev-hours" name="hours" type="number" inputmode="numeric" min="2" max="18" value="4"><button type="button" data-step="-1" aria-label="One hour fewer">−</button><button type="button" data-step="1" aria-label="One hour more">+</button></div></div></div>
     <div class="field"><label for="ev-notes">Anything we should know? <span class="opt">(optional)</span></label><textarea id="ev-notes" name="notes"></textarea></div>
-    <div class="form-actions"><button class="btn btn-solid" type="submit">Send inquiry <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="form-note">We'll reply with availability and the total.</p></div>
+    <div class="form-actions"><button class="btn btn-solid" type="submit">Send inquiry <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="form-note">We'll reply with availability and the total. Nothing to pay until you confirm.</p></div>
     <p class="form-status" role="status" aria-live="polite"></p>
   </form>
 </section>
@@ -229,6 +229,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   </div>
 </footer>
 <script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/leads.js" defer></script>
 <script src="assets/site.js" defer></script>
 </body>
 </html>

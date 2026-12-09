@@ -365,6 +365,7 @@ def footer(name):
   </div>
 </footer>
 <script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/leads.js" defer></script>
 <script src="assets/site.js" defer></script>
 </body>
 </html>
