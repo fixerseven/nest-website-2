@@ -187,21 +187,34 @@
     return r;
   }
 
-  // The contact details, asked one at a time after the result.
+  // The contact details after the result, in two screens: the three we need, then the optional visit details.
   var FIELDS = [
-    { name: "name", label: "What's your name?", type: "text", auto: "name", required: true },
-    { name: "email", label: "What email should we reply to?", type: "email", auto: "email", required: true },
-    { name: "phone", label: "Your mobile number", type: "tel", auto: "tel", required: true },
-    { name: "date", label: "What day would you like to come in?", type: "date" },
-    { name: "time", label: "What time works for you?", type: "time" },
-    { name: "notes", label: "Anything else we should know?", type: "textarea" }
+    { name: "name", label: "Your name", type: "text", auto: "name", required: true, step: 0 },
+    { name: "email", label: "Email for our reply", type: "email", auto: "email", required: true, step: 0 },
+    { name: "phone", label: "Mobile number", type: "tel", auto: "tel", required: true, step: 0 },
+    { name: "date", label: "What day would you like to come in?", type: "date", step: 1 },
+    { name: "time", label: "What time works for you?", type: "time", step: 1 },
+    { name: "notes", label: "Anything else we should know?", type: "textarea", step: 1 }
   ];
+  var LAST = 1;
+  var STEP_TITLE = ["Where should we send it?", "Want to come in? (optional)"];
 
   var answers = {};
   var history = [];
   // Book a tour links arrive with ?tour; links from a service page can skip the first question with ?goal=work.
   var params = new URLSearchParams(window.location.search);
   var TOUR = params.has("tour");
+  // "Ask about memberships" and similar links say what the visitor was looking at: ?interest=Hotdesk%20Membership.
+  var INTEREST = (params.get("interest") || "").replace(/[<>&"]/g, "").slice(0, 80);
+  function push(ev) { (window.dataLayer = window.dataLayer || []).push(ev); }
+  // Rough peso value of a request, for GA4 and Meta: the estimate if there is one, else the starting price.
+  function worth(r) {
+    var find = function (t) { var m = (t || "").replace(/,/g, "").match(/₱(\d+)/); return m ? Number(m[1]) : 0; };
+    return find(r.estimate) || find(PICKS[r.main].price);
+  }
+  function source() {
+    try { return window.nestSource ? window.nestSource().summary : ""; } catch (e) { return ""; }
+  }
 
   function steps() {
     return QUESTIONS.filter(function (q) {
@@ -250,6 +263,7 @@
     stage.querySelectorAll(".fit-opt").forEach(function (b) {
       b.addEventListener("click", function () {
         if (q.id === "goal" && answers.goal !== b.getAttribute("data-value")) answers = {};
+        if (q.id === "goal") push({ event: "fit_start", goal: b.getAttribute("data-value") });
         answers[q.id] = b.getAttribute("data-value");
         history.push(index);
         showQuestion(index + 1);
@@ -284,9 +298,17 @@
     field.setCustomValidity(message);
   }
 
+  function field(f) {
+    var input = f.type === "textarea"
+      ? '<textarea id="fit-' + f.name + '" name="' + f.name + '"></textarea>'
+      : '<input id="fit-' + f.name + '" name="' + f.name + '" type="' + f.type + '"' + (f.auto ? ' autocomplete="' + f.auto + '"' : "") + (f.required ? " required" : "") + ">";
+    return '<div class="field"><label for="fit-' + f.name + '">' + f.label + "</label>" + input + "</div>";
+  }
+
   function showResult() {
     var r = recommend(answers);
     var list = steps();
+    push({ event: "fit_result", goal: answers.goal, recommendation: PICKS[r.main].name, value: worth(r), currency: "PHP" });
     progress(list.length, list.length + 1);
     if (count) count.textContent = "Your match";
     setPhoto("done");
@@ -294,6 +316,7 @@
     stage.innerHTML =
       '<div class="fit-result">' +
       '<h2 class="h-md">' + (r.main === "tour" ? "Come see the space." : "Here\'s what fits.") + "</h2>" +
+      (INTEREST ? '<p class="muted">You asked about: ' + INTEREST + ". We\'ll cover it when we reply.</p>" : "") +
       card(r.main, "is-main") +
       (r.main === "tour" ? "" : '<p class="fit-estimate">' + (r.estimate ? r.estimate + " " : "") + "Students get 10% off. PWD and senior citizens get 20% off." +
         (TOUR ? " We'll show you around when you come in." : "") + "</p>") +
@@ -301,13 +324,10 @@
       '<details class="fit-answers"><summary>Your answers</summary><ul>' + answered + "</ul></details>" +
       "</div>" +
       '<form class="form fit-send" novalidate>' +
-      '<h3 class="h-md">Send this to Nest</h3><p class="muted">A few details and we\'ll reply with availability.</p>' +
-      FIELDS.map(function (f, i) {
-        var input = f.type === "textarea"
-          ? '<textarea id="fit-' + f.name + '" name="' + f.name + '"></textarea>'
-          : '<input id="fit-' + f.name + '" name="' + f.name + '" type="' + f.type + '"' + (f.auto ? ' autocomplete="' + f.auto + '"' : "") + (f.required ? " required" : "") + ">";
-        return '<div class="field fit-field" data-field="' + i + '"' + (i ? " hidden" : "") + '><span class="label">' + (i + 1) + " of " + FIELDS.length + "</span>" +
-          '<label for="fit-' + f.name + '">' + f.label + (f.required ? "" : ' <span class="opt">(optional)</span>') + "</label>" + input + "</div>";
+      '<h3 class="h-md">Send this to Nest</h3><p class="muted">A few details and we\'ll reply with availability. It\'s free to ask and there\'s nothing to pay until you confirm.</p>' +
+      [0, 1].map(function (step) {
+        return '<div class="fit-field" data-fit-step="' + step + '"' + (step ? " hidden" : "") + '><p class="label">Step ' + (step + 1) + " of 2 · " + STEP_TITLE[step] + "</p>" +
+          FIELDS.filter(function (f) { return f.step === step; }).map(field).join("") + "</div>";
       }).join("") +
       '<input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<div class="form-actions"><button class="btn btn-solid" type="submit" data-next>Next ' + ARROW + '</button>' +
@@ -321,19 +341,18 @@
     var next = form.querySelector("[data-next]");
     var back = form.querySelector("[data-field-back]");
     var note = form.querySelector("[data-send-note]");
-    // One detail at a time: Next checks the current field, then shows the following one.
+    // Two screens: Next checks name, email and mobile, then shows the optional visit details and Send.
+    function inStep(i) { return FIELDS.filter(function (f) { return f.step === i; }); }
     function showField(i) {
       at = i;
       form.querySelectorAll(".fit-field").forEach(function (el, n) { el.hidden = n !== i; });
       back.hidden = i === 0;
-      if (note) note.hidden = i < FIELDS.length - 1;
+      if (note) note.hidden = i < LAST;
       nextLabel();
-      form[FIELDS[i].name].focus();
+      form[inStep(i)[0].name].focus();
     }
-    // An empty optional field reads "Skip"; the last one reads "Send to Nest".
     function nextLabel() {
-      var f = FIELDS[at];
-      next.innerHTML = (at === FIELDS.length - 1 ? "Send to Nest " : f.required || form[f.name].value ? "Next " : "Skip ") + ARROW;
+      next.innerHTML = (at === LAST ? "Send to Nest " : "Next ") + ARROW;
     }
     form.addEventListener("input", function (e) {
       if (e.target.setCustomValidity) e.target.setCustomValidity("");
@@ -345,10 +364,10 @@
     back.addEventListener("click", function () { showField(at - 1); });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var field = form[FIELDS[at].name];
-      check(field);
-      if (!field.reportValidity()) return;
-      if (at < FIELDS.length - 1) showField(at + 1);
+      var fields = inStep(at).map(function (f) { return form[f.name]; });
+      fields.forEach(check);
+      for (var i = 0; i < fields.length; i++) if (!fields[i].reportValidity()) return;
+      if (at < LAST) showField(at + 1);
       else send(form, r);
     });
     focusStage();
@@ -367,6 +386,8 @@
       "Recommended: " + main.name + " (" + main.price + ")",
       r.alt ? "Also suggested: " + PICKS[r.alt].name + " (" + PICKS[r.alt].price + ")" : null,
       r.estimate ? "Estimate: " + r.estimate : null,
+      INTEREST ? "Asked about: " + INTEREST : null,
+      source() ? "Came from: " + source() : null,
       "",
       "Answers:"
     ].concat(summary().map(function (s) { return "- " + s[0] + " " + s[1]; })).concat([
@@ -383,8 +404,10 @@
     var subject = (tour ? "Tour request: " : "Find your space: ") + main.name + " for " + v("name");
     // Count a sent form as a Lead when the Meta Pixel is on the page.
     function lead() {
-      if (window.fbq) window.fbq("track", "Lead");
-      (window.dataLayer = window.dataLayer || []).push({ event: "generate_lead", form: "find_your_space" });
+      var p = { content_name: "find_your_space", value: worth(r), currency: "PHP" };
+      if (window.nestTrack) return window.nestTrack("Lead", p);
+      if (window.fbq) window.fbq("track", "Lead", p);
+      push({ event: "generate_lead", form: "find_your_space", value: p.value, currency: "PHP" });
     }
 
     var esc = function (t) { return t.replace(/[<>&"]/g, ""); };
@@ -398,8 +421,9 @@
       focusStage();
     }
 
+    // Opening an email app isn't a sent request, so it isn't counted as a Lead.
     function mailto() {
-      lead();
+      push({ event: "lead_email_opened", form: "find_your_space" });
       window.location.href = "mailto:" + TO + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n") + "\n");
       button.disabled = false;
       status.textContent = "Your email app should open with this filled in. If it doesn't, email " + TO + " directly.";
@@ -416,7 +440,7 @@
           name: v("name"), phone: v("phone"), email: v("email"),
           goal: answers.goal,
           recommendation: main.name + " (" + main.price + ")",
-          date: v("date"), time: v("time"), message: lines.join("\n")
+          date: v("date"), time: v("time"), source: source(), message: lines.join("\n")
         })
       }).then(function (res) { return res.ok; }).catch(function () { return false; });
     }
@@ -447,9 +471,10 @@
     });
   }
 
-  var goal = params.get("goal");
+  var goal = params.get("goal") || (TOUR ? "tour" : null);
   if (goal && QUESTIONS[0].opts.some(function (o) { return o[0] === goal; })) {
     answers.goal = goal;
+    push({ event: "fit_start", goal: goal });
     history.push(0);
     showQuestion(1);
   } else {

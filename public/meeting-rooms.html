@@ -188,13 +188,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   </div>
 </section>
 
-<!-- EXAM MODE OFFER: runs Nov 9 to 30. Delete this <aside> when it ends. -->
-<aside class="notice quiet" aria-label="Exam Mode offer">
-  <p class="label">Exam Mode · Nov 9 to 30</p>
-  <p><strong>Study group? The 4th hour is on us.</strong> Book the small room for 3 hours on a weekday before 5&nbsp;PM and get the 4th free: 4 hours for ₱1,200, for up to 6 people.</p>
-  <a class="btn" href="?interest=Small%20room%2C%20up%20to%206#book">Book Exam Mode <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
-</aside>
-
 <section id="questions" aria-labelledby="faq-title">
   <div class="section-head">
     <h2 id="faq-title">Meeting room questions</h2>
@@ -224,7 +217,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <div class="form-row"><div class="field"><label for="mr-date">Date</label><input id="mr-date" name="date" type="date" required></div><div class="field"><label for="mr-time">Start time</label><input id="mr-time" name="time" type="time" required></div></div>
     <div class="form-row"><div class="field"><label for="mr-hours">Hours</label><div class="stepper"><input id="mr-hours" name="hours" type="number" inputmode="numeric" min="1" max="18" value="2"><button type="button" data-step="-1" aria-label="One hour fewer">−</button><button type="button" data-step="1" aria-label="One hour more">+</button></div></div><div class="field"><label for="mr-people">How many people?</label><div class="stepper"><input id="mr-people" name="people" type="number" inputmode="numeric" min="1" max="40" value="4"><button type="button" data-step="-1" aria-label="One fewer">−</button><button type="button" data-step="1" aria-label="One more">+</button></div></div></div>
     <div class="field"><label for="mr-notes">What's the meeting for? <span class="opt">(optional)</span></label><textarea id="mr-notes" name="notes"></textarea></div>
-    <div class="form-actions"><button class="btn btn-solid" type="submit">Send booking request <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="form-note">We'll reply with availability and the total.</p></div>
+    <div class="form-actions"><button class="btn btn-solid" type="submit">Send booking request <svg class="arw" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="form-note">We'll reply with availability and the total. Nothing to pay until you confirm.</p></div>
     <p class="form-status" role="status" aria-live="polite"></p>
   </form>
 </section>
@@ -265,6 +258,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   </div>
 </footer>
 <script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/leads.js" defer></script>
 <script src="assets/site.js" defer></script>
 </body>
 </html>

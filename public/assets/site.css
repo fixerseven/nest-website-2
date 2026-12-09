@@ -676,3 +676,21 @@ html.lenis { scroll-behavior: auto; }
   .faq-list details > div { overflow: hidden; }
   .faq-list summary::after { transition: transform .5s cubic-bezier(.19, 1, .22, 1); }
 }
+
+/* Leads: Google rating and reviews ({{reviews}} in build.py) */
+.reviews { margin: var(--space) var(--gutter) 0; border-top: 1px solid var(--line); padding-top: 32px; display: grid; gap: 28px; }
+.reviews .rating { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; color: inherit; text-decoration: none; }
+.reviews .rating strong { font-family: var(--serif); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 420; letter-spacing: -0.03em; line-height: 1; }
+.reviews .rating > span:last-child { color: var(--ink-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.reviews .stars { color: var(--orange); letter-spacing: 2px; font-size: 18px; }
+.review-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.review { margin: 0; padding: 24px; background: var(--tint); border-radius: var(--radius); display: grid; gap: 12px; align-content: start; }
+.review blockquote { margin: 0; }
+.review blockquote p { font-family: var(--serif); font-size: 19px; line-height: 1.4; letter-spacing: -0.01em; }
+.review figcaption { color: var(--ink-2); font-size: 14px; }
+@media (max-width: 900px) { .review-grid { grid-template-columns: 1fr; } }
+/* Leads: Find your space contact details, grouped into two screens */
+.fit-field[data-fit-step] { display: grid; gap: 16px; }
+.fit-field[data-fit-step] label { font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
+/* Leads: "Large room selected" line at the top of a booking form */
+.form-picked { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--radius); background: var(--tint); font-weight: 500; }

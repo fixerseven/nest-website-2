@@ -297,7 +297,43 @@
       }
     });
   }
-  try { preselect(new URLSearchParams(window.location.search).get("interest")); } catch (e) {}
+  // Show which option a "Book the large room" style link picked, at the top of the form, so a visitor who lands
+  // there sees their choice registered even when the dropdown is further down the screen.
+  function picked(value) {
+    var sel = document.querySelector('select[name="interest"]');
+    if (!value || !sel || sel.value !== value) return;
+    var form = sel.closest("form");
+    var note = form.querySelector("[data-picked]");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "form-picked";
+      note.setAttribute("data-picked", "");
+      note.setAttribute("role", "status");
+      form.insertBefore(note, form.firstChild);
+    }
+    note.textContent = sel.options[sel.selectedIndex].text + " selected. You can change it below.";
+  }
+  try {
+    var interest = new URLSearchParams(window.location.search).get("interest");
+    preselect(interest);
+    picked(interest);
+  } catch (e) {}
+  // Same-page "?interest=...#book" links: pick the option and scroll to the form without reloading the page.
+  document.addEventListener("click", function (event) {
+    var a = event.target.closest && event.target.closest('a[href^="?interest="]');
+    if (!a || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    var url = new URL(a.href);
+    var target = url.hash && document.querySelector(url.hash);
+    var value = url.searchParams.get("interest");
+    if (!target || !document.querySelector('select[name="interest"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    preselect(value);
+    picked(value);
+    if (history.replaceState) history.replaceState(null, "", url.search + url.hash);
+    // Land on the form itself (with the "selected" line at its top), not the section heading above it.
+    scrollToEl(document.querySelector('select[name="interest"]').closest("form") || target);
+  }, true);
 
   // Number steppers.
   document.querySelectorAll(".stepper").forEach(function (st) {
@@ -311,19 +347,15 @@
     });
   });
 
-  // Meta Pixel events (fbq is loaded in the page head; skip quietly if it was blocked),
-  // mirrored to the dataLayer so Google Tag Manager can send them to GA4 under GA4's
-  // recommended names: Lead -> generate_lead, Contact -> contact.
-  var GA_EVENT = { Lead: "generate_lead", Contact: "contact" };
+  // Meta Pixel and GA4 events go through window.nestTrack (assets/leads.js), which also tags each event with
+  // the channel that brought the visitor. If leads.js didn't load, fall back to the Pixel alone.
   function track(name, params) {
-    params = params || {};
-    try { if (window.fbq) window.fbq("track", name, params); } catch (e) {}
-    if (GA_EVENT[name]) {
-      var push = { event: GA_EVENT[name] };
-      if (name === "Lead") push.form = params.content_name;
-      if (name === "Contact") push.method = params.content_name;
-      (window.dataLayer = window.dataLayer || []).push(push);
-    }
+    if (window.nestTrack) return window.nestTrack(name, params);
+    try { if (window.fbq) window.fbq("track", name, params || {}); } catch (e) {}
+  }
+  // Where the visitor came from (ad, post, search), sent with every lead so the Leads tab shows it.
+  function source() {
+    try { return window.nestSource ? window.nestSource().summary : ""; } catch (e) { return ""; }
   }
   document.addEventListener("click", function (event) {
     var a = event.target.closest && event.target.closest('a[href^="https://m.me/"], a[href^="tel:"], a[href^="mailto:"]');
@@ -364,12 +396,14 @@
         lines.push(text + ": " + (el.type === "checkbox" ? "Yes" : el.value.trim()));
       });
       if (val("name")) subject += " from " + val("name");
+      if (source()) lines.push("Came from: " + source());
       var status = form.querySelector(".form-status");
       var button = form.querySelector('button[type="submit"]');
 
       function mailto() {
         if (status) status.textContent = "Your email app should open with this request filled in. If it doesn't, email " + TO + " directly.";
-        track("Lead", { content_name: form.getAttribute("data-mailto") || "Inquiry" });
+        // Opening an email app isn't a sent request, so it isn't counted as a Lead.
+        (window.dataLayer = window.dataLayer || []).push({ event: "lead_email_opened", form: form.getAttribute("data-mailto") || "Inquiry" });
         window.location.href = "mailto:" + TO + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n") + "\n");
       }
       var pos = form.getAttribute("data-pos");
@@ -386,7 +420,7 @@
         headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({
           name: val("name"), phone: val("phone"), email: val("email"), goal: form.getAttribute("data-goal"),
-          recommendation: ask, date: val("date"), time: val("time"),
+          recommendation: ask, date: val("date"), time: val("time"), source: source(),
           message: subject + "\n" + lines.join("\n")
         })
       }).then(function (res) {
