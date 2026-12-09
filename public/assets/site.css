@@ -676,3 +676,122 @@ html.lenis { scroll-behavior: auto; }
   .faq-list details > div { overflow: hidden; }
   .faq-list summary::after { transition: transform .5s cubic-bezier(.19, 1, .22, 1); }
 }
+
+/* ---------- Navigation and wayfinding ----------
+   The top bar stays in reach on every page: it sits over the hero at first, turns solid once you
+   scroll, hides while you read down on phones and comes back as soon as you scroll up. Wide screens
+   show the four spaces and Visit as links. Phones get a "Book a tour / Message us" bar at the bottom. */
+:root { --hdr-h: 0px; }
+.topbar[data-topbar] {
+  position: sticky; top: 0; z-index: 30; gap: 16px; background: var(--bg);
+  transition: transform .35s cubic-bezier(.215, .61, .355, 1), background-color .25s, color .25s, padding .25s, opacity .9s ease;
+}
+.topbar[data-topbar].on-photo { position: fixed; background: transparent; }
+.topbar[data-topbar].is-solid { background: rgba(255, 252, 247, .96); color: var(--ink); border-bottom: 1px solid var(--line); padding-top: 8px; padding-bottom: 8px; backdrop-filter: blur(8px); }
+.topbar[data-topbar].is-hidden { transform: translateY(-100%); }
+.topbar .logo-dark { display: none; }
+.topbar:not(.on-photo) .logo-light, .topbar.is-solid .logo-light { display: none; }
+.topbar:not(.on-photo) .logo-dark, .topbar.is-solid .logo-dark { display: block; }
+.topbar .logo img { transition: width .25s; }
+.topbar.is-solid .logo img { width: 42px; }
+.top-end { display: flex; align-items: center; gap: 18px; }
+.top-links { display: none; margin-right: auto; margin-left: clamp(16px, 3vw, 48px); }
+.top-links ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.top-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.top-links a:hover { background: rgba(8, 43, 50, .08); }
+.on-photo:not(.is-solid) .top-links a:hover { background: rgba(255, 244, 223, .16); }
+.top-links a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--orange); border-radius: 0; }
+.top-msg { display: none; font-size: 14px; font-weight: 600; text-decoration: none; }
+.top-msg:hover { text-decoration: underline; }
+.top-tour { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.on-photo:not(.is-solid) .top-tour { background: var(--on-dark); color: var(--ink); border-color: var(--on-dark); }
+.on-photo:not(.is-solid) .top-tour:hover { background: var(--orange); border-color: var(--orange); color: #fff; }
+@media (min-width: 900px) { .top-links { display: block; } }
+/* Phones have the action bar instead. */
+@media (max-width: 899px) { body:has(.cta-bar) .top-tour { display: none; } }
+@media (max-width: 420px) { .top-tour { padding: 0 12px; font-size: 13px; min-height: 38px; } .top-end { gap: 12px; } }
+
+/* "On this page" bar sits under the top bar while the top bar is showing. */
+.subnav { top: var(--hdr-h); transition: top .35s cubic-bezier(.215, .61, .355, 1); }
+:where(section, div, details, h2)[id] { scroll-margin-top: calc(var(--hdr-h) + 72px); }
+
+/* Menu: the four spaces with a starting price, then the smaller pages. */
+.menu-nav .menu-name { display: block; }
+.menu-nav .menu-line { display: block; margin: 2px 0 10px; font: 500 14px/1.3 var(--sans); letter-spacing: .02em; color: var(--ink-2); white-space: normal; }
+.menu-nav > ul:first-child > li > a { font-size: clamp(2rem, min(7vw, 5.6vh), 3.75rem); }
+.menu-more { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 18px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.menu-nav .menu-more a { font: 600 16px/1.2 var(--sans); letter-spacing: 0; padding: 8px 0; }
+@media (prefers-reduced-motion: no-preference) { .menu-nav .menu-more:hover a { opacity: 1; filter: none; } }
+
+/* Home: one row of shortcuts to the four spaces, straight under the hero. */
+.space-strip { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.space-strip a {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; min-height: 88px;
+  padding: 18px var(--gutter); text-decoration: none; border-right: 1px solid var(--line); transition: background-color .2s;
+}
+.space-strip a:last-child { border-right: 0; }
+.space-strip a:hover { background: var(--tint); color: var(--ink); }
+.space-strip .label { grid-column: 1; }
+.space-strip .ss-line { grid-column: 1; font-family: var(--serif); font-size: clamp(1.125rem, 1.5vw, 1.375rem); letter-spacing: -0.02em; }
+.space-strip .arw { grid-column: 2; grid-row: 1 / span 2; transition: transform .2s; }
+.space-strip a:hover .arw { transform: translateX(4px); }
+@media (max-width: 899px) {
+  .space-strip { grid-template-columns: 1fr 1fr; }
+  .space-strip a { min-height: 76px; padding: 14px var(--gutter); }
+  .space-strip .ss-line { font-size: 1.0625rem; }
+  .space-strip a:nth-child(2) { border-right: 0; }
+  .space-strip a:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+}
+
+/* Comfortable tap targets for the smaller links. */
+.menu-nav .menu-more a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
+.top-msg { min-height: 44px; align-items: center; }
+@media (min-width: 1100px) { .top-msg { display: inline-flex; } }
+@media (max-width: 899px) {
+  .menu-side p a, .fw-side p a { display: inline-block; padding: 8px 0; }
+}
+
+/* Phones: story cards become compact rows, so the stories page and the end of each article are shorter. */
+@media (max-width: 560px) {
+  .story-card:not(.wide) { grid-template-columns: 96px 1fr; grid-template-rows: auto auto auto; column-gap: 16px; row-gap: 6px; align-items: start; }
+  .story-card:not(.wide) .story-ph { grid-row: 1 / span 3; aspect-ratio: 1; }
+  .story-card:not(.wide) .story-title { font-size: 1.25rem; }
+}
+
+/* "On this page" bar: the current section is marked, and a fade shows there's more to scroll. */
+.subnav a[aria-current] { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.subnav a { display: inline-flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
+/* The booking link stays pinned at the right edge of the bar while the rest scrolls past. */
+.subnav a:is([href="#book"], [href="#plan"], [href="#tour"]) { position: sticky; right: 0; margin-left: auto; background: var(--ink); color: var(--bg); box-shadow: -12px 0 12px rgba(255, 252, 247, .94); }
+.subnav a:is([href="#book"], [href="#plan"], [href="#tour"]):hover { background: var(--orange-ink); color: #fff; }
+.subnav a:is([href="#book"], [href="#plan"], [href="#tour"])[aria-current] { background: var(--orange-ink); color: #fff; }
+.subnav.more-right:not(:has(a[href="#book"], a[href="#plan"], a[href="#tour"])) { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+
+/* Footer page links and story breadcrumbs: full-height tap rows on phones. */
+@media (max-width: 899px) {
+  .footer-grid nav li { line-height: 1.4; }
+  .footer-grid nav a, .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* Menu: the current page's sections, under its name. */
+.menu-nav .menu-here { display: flex; flex-wrap: wrap; gap: 0 18px; margin: -4px 0 12px; padding: 0; list-style: none; }
+.menu-nav .menu-here a { display: inline-flex; align-items: center; min-height: 44px; font: 600 15px/1.2 var(--sans); letter-spacing: 0; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .menu-nav .menu-here:hover a { opacity: 1; filter: none; } }
+
+@media (max-width: 899px) { .footer-base a { display: inline-flex; align-items: center; min-height: 44px; } }
+
+/* Phone bar with the two highest-intent actions. */
+.cta-bar { display: none; }
+@media (max-width: 899px) {
+  .cta-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 252, 247, .97);
+    border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+    transform: translateY(110%); transition: transform .35s cubic-bezier(.215, .61, .355, 1);
+  }
+  .cta-bar .btn { justify-content: center; min-height: 48px; padding: 0 12px; }
+  .cta-bar .cta-msg svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+  .cta-on .cta-bar { transform: none; }
+  .site-footer { padding-bottom: calc(var(--gutter) + 80px); }
+}
+@media print { .cta-bar, .topbar[data-topbar] { position: static; } }
