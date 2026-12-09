@@ -187,15 +187,17 @@
     return r;
   }
 
-  // The contact details, asked one at a time after the result.
+  // The contact details after the result, in two screens: the three we need, then the optional visit details.
   var FIELDS = [
-    { name: "name", label: "What's your name?", type: "text", auto: "name", required: true },
-    { name: "email", label: "What email should we reply to?", type: "email", auto: "email", required: true },
-    { name: "phone", label: "Your mobile number", type: "tel", auto: "tel", required: true },
-    { name: "date", label: "What day would you like to come in?", type: "date" },
-    { name: "time", label: "What time works for you?", type: "time" },
-    { name: "notes", label: "Anything else we should know?", type: "textarea" }
+    { name: "name", label: "Your name", type: "text", auto: "name", required: true, step: 0 },
+    { name: "email", label: "Email for our reply", type: "email", auto: "email", required: true, step: 0 },
+    { name: "phone", label: "Mobile number", type: "tel", auto: "tel", required: true, step: 0 },
+    { name: "date", label: "What day would you like to come in?", type: "date", step: 1 },
+    { name: "time", label: "What time works for you?", type: "time", step: 1 },
+    { name: "notes", label: "Anything else we should know?", type: "textarea", step: 1 }
   ];
+  var LAST = 1;
+  var STEP_TITLE = ["Where should we send it?", "Want to come in? (optional)"];
 
   var answers = {};
   var history = [];
@@ -296,6 +298,13 @@
     field.setCustomValidity(message);
   }
 
+  function field(f) {
+    var input = f.type === "textarea"
+      ? '<textarea id="fit-' + f.name + '" name="' + f.name + '"></textarea>'
+      : '<input id="fit-' + f.name + '" name="' + f.name + '" type="' + f.type + '"' + (f.auto ? ' autocomplete="' + f.auto + '"' : "") + (f.required ? " required" : "") + ">";
+    return '<div class="field"><label for="fit-' + f.name + '">' + f.label + "</label>" + input + "</div>";
+  }
+
   function showResult() {
     var r = recommend(answers);
     var list = steps();
@@ -316,12 +325,9 @@
       "</div>" +
       '<form class="form fit-send" novalidate>' +
       '<h3 class="h-md">Send this to Nest</h3><p class="muted">A few details and we\'ll reply with availability. It\'s free to ask and there\'s nothing to pay until you confirm.</p>' +
-      FIELDS.map(function (f, i) {
-        var input = f.type === "textarea"
-          ? '<textarea id="fit-' + f.name + '" name="' + f.name + '"></textarea>'
-          : '<input id="fit-' + f.name + '" name="' + f.name + '" type="' + f.type + '"' + (f.auto ? ' autocomplete="' + f.auto + '"' : "") + (f.required ? " required" : "") + ">";
-        return '<div class="field fit-field" data-field="' + i + '"' + (i ? " hidden" : "") + '><span class="label">' + (i + 1) + " of " + FIELDS.length + "</span>" +
-          '<label for="fit-' + f.name + '">' + f.label + (f.required ? "" : ' <span class="opt">(optional)</span>') + "</label>" + input + "</div>";
+      [0, 1].map(function (step) {
+        return '<div class="fit-field" data-fit-step="' + step + '"' + (step ? " hidden" : "") + '><p class="label">Step ' + (step + 1) + " of 2 · " + STEP_TITLE[step] + "</p>" +
+          FIELDS.filter(function (f) { return f.step === step; }).map(field).join("") + "</div>";
       }).join("") +
       '<input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<div class="form-actions"><button class="btn btn-solid" type="submit" data-next>Next ' + ARROW + '</button>' +
@@ -335,19 +341,18 @@
     var next = form.querySelector("[data-next]");
     var back = form.querySelector("[data-field-back]");
     var note = form.querySelector("[data-send-note]");
-    // One detail at a time: Next checks the current field, then shows the following one.
+    // Two screens: Next checks name, email and mobile, then shows the optional visit details and Send.
+    function inStep(i) { return FIELDS.filter(function (f) { return f.step === i; }); }
     function showField(i) {
       at = i;
       form.querySelectorAll(".fit-field").forEach(function (el, n) { el.hidden = n !== i; });
       back.hidden = i === 0;
-      if (note) note.hidden = i < FIELDS.length - 1;
+      if (note) note.hidden = i < LAST;
       nextLabel();
-      form[FIELDS[i].name].focus();
+      form[inStep(i)[0].name].focus();
     }
-    // An empty optional field reads "Skip"; the last one reads "Send to Nest".
     function nextLabel() {
-      var f = FIELDS[at];
-      next.innerHTML = (at === FIELDS.length - 1 ? "Send to Nest " : f.required || form[f.name].value ? "Next " : "Skip ") + ARROW;
+      next.innerHTML = (at === LAST ? "Send to Nest " : "Next ") + ARROW;
     }
     form.addEventListener("input", function (e) {
       if (e.target.setCustomValidity) e.target.setCustomValidity("");
@@ -359,10 +364,10 @@
     back.addEventListener("click", function () { showField(at - 1); });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var field = form[FIELDS[at].name];
-      check(field);
-      if (!field.reportValidity()) return;
-      if (at < FIELDS.length - 1) showField(at + 1);
+      var fields = inStep(at).map(function (f) { return form[f.name]; });
+      fields.forEach(check);
+      for (var i = 0; i < fields.length; i++) if (!fields[i].reportValidity()) return;
+      if (at < LAST) showField(at + 1);
       else send(form, r);
     });
     focusStage();
@@ -466,7 +471,7 @@
     });
   }
 
-  var goal = params.get("goal");
+  var goal = params.get("goal") || (TOUR ? "tour" : null);
   if (goal && QUESTIONS[0].opts.some(function (o) { return o[0] === goal; })) {
     answers.goal = goal;
     push({ event: "fit_start", goal: goal });

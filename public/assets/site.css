@@ -689,3 +689,6 @@ html.lenis { scroll-behavior: auto; }
 .review blockquote p { font-family: var(--serif); font-size: 19px; line-height: 1.4; letter-spacing: -0.01em; }
 .review figcaption { color: var(--ink-2); font-size: 14px; }
 @media (max-width: 900px) { .review-grid { grid-template-columns: 1fr; } }
+/* Leads: Find your space contact details, grouped into two screens */
+.fit-field[data-fit-step] { display: grid; gap: 16px; }
+.fit-field[data-fit-step] label { font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
