@@ -171,6 +171,8 @@ strong { font-weight: 600; }
 .wordmark .addr .a-serif { font-family: var(--serif); font-size: clamp(1.75rem, 2.8vw, 2.5rem); font-weight: 300; letter-spacing: -0.03em; }
 .wordmark .addr .a-caps { font-size: clamp(.875rem, 1.25vw, 1.125rem); letter-spacing: .32em; text-transform: uppercase; }
 .wordmark .pill-tag { margin-top: 24px; }
+.wordmark { padding-block: clamp(48px, 6vw, 80px); align-items: end; }
+.wordmark .mark-logo { width: clamp(220px, 32vw, 480px); }
 .wordmark .intro { grid-column: 8 / span 5; font-size: clamp(1.125rem, 1.7vw, 1.5rem); line-height: 1.4; }
 @media (max-width: 900px) {
   .wordmark .mark-block, .wordmark .intro { grid-column: 1 / -1; }
@@ -265,6 +267,9 @@ strong { font-weight: 600; }
 .split > div + div { border-left: 1px solid var(--line); }
 .split .s-big { font-size: clamp(1.25rem, 1.8vw, 1.5rem); font-weight: 400; line-height: 1.4; max-width: 34ch; }
 .split .s-small { font-size: 18px; max-width: 40ch; }
+.split .award { display: grid; gap: 14px; }
+.split .award-title { font-family: var(--serif); font-size: clamp(2.25rem, 4.4vw, 3.625rem); font-weight: 380; letter-spacing: -0.035em; line-height: 1; max-width: 15ch; }
+.split .award .label { color: var(--orange-ink); }
 @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .split > div + div { border-left: 0; border-top: 1px solid var(--line); } }
 
 /* ---------- Ways in (footer cards) ---------- */
