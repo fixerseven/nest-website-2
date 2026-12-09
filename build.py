@@ -103,6 +103,29 @@ NAV = [
     ("visit", "Visit"),
 ]
 
+# The four ways to use Nest, shown first in the menu with a starting price, and as links in the
+# header on wide screens. Each goes straight to that page's prices. (file name, label, line, anchor)
+SPACES = [
+    ("coworking", "Coworking", "Day Pass ₱400 · memberships · offices", "passes"),
+    ("meeting-rooms", "Meeting rooms", "From ₱400 an hour", "rooms"),
+    ("studios", "Studios", "From ₱2,000 · lights included", "studios"),
+    ("events", "Events", "60 to 100 guests · from ₱14,000", "venues"),
+]
+# The main button in the phone bar on pages that take bookings directly. (href, label, data-cta)
+BAR_ACTION = {
+    "meeting-rooms": ("#book", "Book a room", "sticky-book-room"),
+    "studios": ("#book", "Request a booking", "sticky-book-studio"),
+    "events": ("#plan", "Plan an event", "sticky-plan-event"),
+}
+# Stories about one space send the phone bar straight to that space's booking form. (chip: action)
+STORY_BAR = {
+    "Studio": ("studios.html#book", "Request a studio", "sticky-book-studio"),
+    "Events": ("events.html#plan", "Plan an event", "sticky-plan-event"),
+    "Meeting rooms": ("meeting-rooms.html#book", "Book a room", "sticky-book-room"),
+}
+# Smaller links under the spaces in the menu. (file name, label)
+MENU_MORE = [("visit", "Visit"), ("faq", "FAQ"), ("stories", "Stories"), ("study-hub-cebu", "Study hub"), ("index", "Home")]
+
 # Landing pages for specific searches: linked from the footer, not the menu. (file name, label)
 FOOTER_EXTRA = [
     ("study-hub-cebu", "Study hub"),
@@ -237,7 +260,7 @@ def head(meta, name, body=""):
 <link rel="preconnect" href="https://connect.facebook.net">
 <link rel="stylesheet" href="/assets/site.css">
 <script>
-  // Mark JS as on (so motion styles apply) and show the intro loader once a day.
+  // Mark JS as on (so motion styles apply) and show the intro loader once a day, on the home page.
   (function (d) {{
     d.classList.add("js");
     // If site.js never runs, show everything rather than leave it hidden.
@@ -245,7 +268,9 @@ def head(meta, name, body=""):
     try {{
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       var day = new Date().toDateString();
-      if (localStorage.getItem("nest-intro") !== day) {{
+      // Only on the home page: visitors who land on a service page or a section see it straight away.
+      var home = location.pathname === "/" || location.pathname === "/index.html";
+      if (home && !location.hash && localStorage.getItem("nest-intro") !== day) {{
         d.classList.add("show-loader");
         localStorage.setItem("nest-intro", day);
       }}
@@ -278,13 +303,25 @@ def status_line(cls=""):
     return f'<p class="status {cls}" data-status><span class="dot" aria-hidden="true"></span><span data-status-text>Walk-ins 7 AM to 1 AM · Members 24 hours</span></p>'
 
 
-def topbar(name, on_photo):
-    logo = ('<img src="img/nest-logo-white.png" alt="Nest Workspaces home" width="92" height="76">' if on_photo
-            else '<img src="img/nest-logo.svg" alt="Nest Workspaces home" width="74" height="61">')
+def topbar(name, on_photo, bar=None):
     current = ' aria-current="page"'
-    links = "\n".join(
-        f'      <li><a href="{n}.html"{current if n == name else ""}>{label}</a></li>'
-        for n, label in NAV)
+    spaces = "\n".join(
+        f'      <li><a href="{n}.html#{anchor}"{current if n == name else ""}><span class="menu-name">{label}</span>'
+        f'<span class="menu-line">{line}</span></a></li>'
+        for n, label, line, anchor in SPACES)
+    more = "".join(
+        f'<li><a href="{n}.html"{current if n == name else ""}>{label}</a></li>' for n, label in MENU_MORE)
+    quick = "".join(
+        f'<li><a href="{n}.html"{current if n == name else ""}>{label}</a></li>'
+        for n, label in [(n, l) for n, l, _, _ in SPACES] + [("visit", "Visit")])
+    # The quiz page is itself the booking flow, so it gets no bar. Booking pages put their own
+    # booking form first; everywhere else it's a tour.
+    book_href, book_label, book_id = bar or BAR_ACTION.get(name, ("find-your-space.html?tour", "Book a tour", "sticky-tour"))
+    cta_bar = "" if name == "find-your-space" else f"""<div class="cta-bar" data-cta-bar>
+  <a class="btn btn-solid" href="{book_href}" data-cta="{book_id}">{book_label} {ARROW}</a>
+  <a class="btn cta-msg" href="{MESSENGER}" data-cta="sticky-messenger"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS["messenger"]}</svg>Message us</a>
+</div>
+"""
     return f"""<body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TNM3RB88" height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>
 <div class="loader" aria-hidden="true">
@@ -296,9 +333,14 @@ def topbar(name, on_photo):
   </div>
 </div>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar{' on-photo' if on_photo else ''}">
+<header class="topbar{' on-photo' if on_photo else ''}" data-topbar>
   <button class="menu-btn" type="button" aria-haspopup="dialog" aria-controls="site-menu" data-menu-open>Menu <svg viewBox="0 0 20 12" aria-hidden="true" focusable="false"><path d="M1 2h18M1 10h18"/></svg></button>
-  <a class="logo" href="index.html">{logo}</a>
+  <nav class="top-links" aria-label="Spaces"><ul>{quick}</ul></nav>
+  <div class="top-end">
+    <a class="top-msg" href="{MESSENGER}" data-cta="header-messenger">Message us</a>
+    <a class="btn btn-solid top-tour" href="find-your-space.html?tour" data-cta="header-tour">Book a tour</a>
+    <a class="logo" href="index.html"><img class="logo-light" src="img/nest-logo-white.png" alt="Nest Workspaces home" width="92" height="76"><img class="logo-dark" src="img/nest-logo.svg" alt="Nest Workspaces home" width="74" height="61"></a>
+  </div>
 </header>
 <dialog class="menu" id="site-menu" aria-label="Menu" data-lenis-prevent>
   <div class="menu-top">
@@ -307,8 +349,9 @@ def topbar(name, on_photo):
   </div>
   <nav class="menu-nav" aria-label="Main">
     <ul>
-{links}
+{spaces}
     </ul>
+    <ul class="menu-more">{more}</ul>
   </nav>
   <div class="menu-side">
     {status_line()}
@@ -318,7 +361,7 @@ def topbar(name, on_photo):
     <p><a href="{PHONE_HREF}">{PHONE}</a><br><a href="mailto:{EMAIL}">{EMAIL}</a></p>
   </div>
 </dialog>
-"""
+{cta_bar}"""
 
 
 def footer(name):
@@ -407,7 +450,8 @@ def story_card(slug, meta, cls=""):
 
 
 def story_page(slug, meta, body, stories):
-    others = [s for s in STORIES if s != slug][:3]
+    # Same topic first, then the rest in the usual order.
+    others = sorted((s for s in STORIES if s != slug), key=lambda s: stories[s][0]["chip"] != meta["chip"])[:3]
     more = "".join(story_card(s, stories[s][0]) for s in others)
     return f"""<main id="main">
 <article class="article">
@@ -550,7 +594,7 @@ def main():
         meta.setdefault("og_alt", meta["alt"])
         meta.setdefault("published", last_changed(SRC / "stories" / f"{slug}.html", first=True))
         meta.setdefault("modified", last_changed(SRC / "stories" / f"{slug}.html"))
-        page = head(meta, slug) + topbar(slug, False) + story_page(slug, meta, expand(body), stories) + footer(slug)
+        page = head(meta, slug) + topbar(slug, False, STORY_BAR.get(meta["chip"])) + story_page(slug, meta, expand(body), stories) + footer(slug)
         (OUT / f"{slug}.html").write_text(responsive_images(clean_links(page)), encoding="utf-8")
         built.append((slug, last_changed(SRC / "stories" / f"{slug}.html")))
 

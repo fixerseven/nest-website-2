@@ -12,10 +12,14 @@
     lenis = new window.Lenis({ lerp: 0.1, wheelMultiplier: 1 });
   }
 
-  // Scroll to an element, leaving room for the sticky "On this page" bar.
+  // Scroll to an element, leaving room for the sticky top bar and "On this page" bar.
   function scrollToEl(el) {
     var bar = document.querySelector(".subnav");
-    var offset = bar ? -bar.offsetHeight - 8 : 0;
+    var top = document.querySelector("[data-topbar]");
+    // Also leave room for the top bar, which shows on wide screens and on any scroll up.
+    // On phones the top bar hides while scrolling down, so only count it when going up.
+    var phoneDown = window.matchMedia("(max-width: 899px)").matches && el.getBoundingClientRect().top > 0;
+    var offset = (bar ? -bar.offsetHeight : 0) - (top && !phoneDown ? top.offsetHeight : 0) - 8;
     if (lenis) {
       lenis.scrollTo(el, { offset: offset, duration: 1.4 });
     } else {
@@ -34,7 +38,8 @@
     var target = samePageTarget(a);
     if (!target) return;
     event.preventDefault();
-    if (menu && menu.open) closeMenu(false);
+    // Closing the menu restarts smooth scroll; do that first or the jump is ignored.
+    if (menu && menu.open) { closeMenu(false); if (lenis) lenis.start(); }
     scrollToEl(target);
     if (history.pushState) history.pushState(null, "", a.hash);
   });
@@ -54,7 +59,21 @@
     setTimeout(done, 800);
   }
   if (menu && typeof menu.showModal === "function") {
-    menu.querySelectorAll(".menu-nav li").forEach(function (li, i) { li.style.setProperty("--i", i); });
+    // On a page with an "On this page" bar, list its sections under the current page in the menu.
+    var pageNav = document.querySelector(".subnav");
+    var here = menu.querySelector('.menu-nav a[aria-current="page"]');
+    if (pageNav && here) {
+      var list = document.createElement("ul");
+      list.className = "menu-here";
+      list.setAttribute("aria-label", "On this page");
+      pageNav.querySelectorAll("a").forEach(function (a) {
+        var li = document.createElement("li");
+        li.appendChild(a.cloneNode(true)).removeAttribute("aria-current");
+        list.appendChild(li);
+      });
+      here.parentNode.appendChild(list);
+    }
+    menu.querySelectorAll(".menu-nav > ul > li").forEach(function (li, i) { li.style.setProperty("--i", i); });
     document.querySelectorAll("[data-menu-open]").forEach(function (btn) {
       btn.setAttribute("aria-expanded", "false");
       btn.addEventListener("click", function () {
@@ -74,6 +93,78 @@
       document.querySelectorAll("[data-menu-open]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
     });
   }
+
+  // ---------- Top bar and phone action bar ----------
+  // The top bar turns solid after the first few pixels of scroll. On phones it slides away while
+  // reading down and returns on any scroll up. --hdr-h tells the sticky "On this page" bar where
+  // to sit. The phone bar (Book a tour / Message us) shows once the hero is passed, and steps
+  // aside for the footer and while typing in a form.
+  (function () {
+    var bar = document.querySelector("[data-topbar]");
+    if (!bar) return;
+    var ctaBar = document.querySelector("[data-cta-bar]");
+    var footer = document.querySelector(".site-footer");
+    var lastY = window.pageYOffset, hidden = false, footerIn = false, typing = false, ticking = false;
+    var phone = window.matchMedia("(max-width: 899px)");
+    // Booking forms on the page: the bar steps aside while one is on screen, so it never sits on
+    // top of a Send button or repeats the form's own action.
+    var formsIn = 0;
+    if (ctaBar && "IntersectionObserver" in window) {
+      if (footer) new IntersectionObserver(function (e) { footerIn = e[0].isIntersecting; update(); }).observe(footer);
+      var formWatch = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting !== !!e.target._in) { formsIn += e.isIntersecting ? 1 : -1; e.target._in = e.isIntersecting; }
+        });
+        update();
+      });
+      document.querySelectorAll("main form, main .form-wrap").forEach(function (f) { formWatch.observe(f); });
+    }
+    document.addEventListener("focusin", function (e) { if (e.target.matches("input, textarea, select")) { typing = true; update(); } });
+    document.addEventListener("focusout", function () { typing = false; update(); });
+    function update() {
+      ticking = false;
+      if (menu && menu.open) return;
+      var y = Math.max(0, window.pageYOffset), dy = y - lastY;
+      bar.classList.toggle("is-solid", y > 24);
+      if (!phone.matches || y < 160) hidden = false;
+      else if (dy > 6) hidden = true;
+      else if (dy < -6) hidden = false;
+      if (Math.abs(dy) > 6 || y < 160) lastY = y;
+      bar.classList.toggle("is-hidden", hidden);
+      var stuck = bar.classList.contains("on-photo") ? y > 24 : true;
+      root.style.setProperty("--hdr-h", hidden || !stuck ? "0px" : bar.offsetHeight + "px");
+      // On phones the bottom bar makes way while the top bar is back (scrolling up), so no more
+      // than two bars are ever on screen: top bar + "On this page", or "On this page" + bottom bar.
+      var headerBack = phone.matches && !hidden && y > 160;
+      if (ctaBar) root.classList.toggle("cta-on", y > window.innerHeight * 0.6 && !footerIn && !typing && formsIn === 0 && !headerBack);
+    }
+    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener("resize", update);
+    window.addEventListener("load", update);
+    bar.addEventListener("transitionend", update);
+    update();
+
+    // "On this page" bar: mark the section in view and keep its link visible in the bar.
+    var sub = document.querySelector(".subnav");
+    if (sub && "IntersectionObserver" in window) {
+      var links = Array.prototype.slice.call(sub.querySelectorAll('a[href^="#"]'));
+      var spy = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          links.forEach(function (a) {
+            var on = a.getAttribute("href") === "#" + e.target.id;
+            if (on) { a.setAttribute("aria-current", "true"); sub.scrollTo({ left: a.offsetLeft - 24, behavior: reduce ? "auto" : "smooth" }); }
+            else a.removeAttribute("aria-current");
+          });
+        });
+      }, { rootMargin: "-30% 0px -60% 0px" });
+      links.forEach(function (a) { var el = document.getElementById(a.getAttribute("href").slice(1)); if (el) spy.observe(el); });
+      var fade = function () { sub.classList.toggle("more-right", sub.scrollLeft + sub.clientWidth < sub.scrollWidth - 4); };
+      sub.addEventListener("scroll", fade, { passive: true });
+      window.addEventListener("resize", fade);
+      fade();
+    }
+  })();
 
   // ---------- Reveals ----------
   // Lists match the hidden states in site.css; html.js hides them until they scroll into view.
