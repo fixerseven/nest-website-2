@@ -16,9 +16,9 @@ yet. Message us to save a seat." So merging is safe before setup; nothing can be
 | 2 | Nath | Set Worker secret `XENDIT_SECRET_KEY` = that key | Cloudflare → Workers → nest-website-2 → Settings → Variables and secrets → Add → type Secret |
 | 3 | Nath | Copy the **Webhook verification token**; set Worker secret `XENDIT_WEBHOOK_TOKEN` | Xendit → Settings → Webhooks |
 | 4 | Nath | Set the Invoices "paid" webhook URL to `https://nestworkspaces.com/api/xendit/webhook` | Xendit → Settings → Webhooks → Invoices |
-| 5 | Nath | Make a long random token (e.g. a password manager's 40-character password). Set it as `WEB_ORDERS_TOKEN` on the POS | Railway → nest-pos → Variables |
-| 6 | Nath | Set Worker secret `POS_ORDERS_TOKEN` = the same token, and variable `POS_ORDERS_URL` = `https://pos.nestworkspaces.com/api/intake/order` | Cloudflare, as step 2 |
-| 7 | Nath | Check POS has `RESEND_API_KEY` set (pass-code emails) and products named "Day Pass…", "Owl Pass…", "Week Pass…" at ₱400/₱550/₱1,500 | Railway Variables; POS → Products |
+| 5 | Claude (done 2026-12-09) | `WEB_ORDERS_TOKEN` set on the POS (takes effect on the POS's next deploy) | Railway → nest-pos → Variables |
+| 6 | Nath | Set Worker secret `POS_ORDERS_TOKEN` = the same token (Claude sent it in the project thread; copy it from Railway if needed), and variable `POS_ORDERS_URL` = `https://pos.nestworkspaces.com/api/intake/order` | Cloudflare, as step 2 |
+| 7 | Nath | POS has no `RESEND_API_KEY` yet, so buyers get Xendit's payment receipt but not the pass-code email. Sign up at resend.com, verify nestworkspaces.com, add the key in Railway. Also check products named "Day Pass…", "Owl Pass…", "Week Pass…" at ₱400/₱550/₱1,500 | Railway Variables; POS → Products |
 | 8 | Nath | Merge the launch PR (deploys automatically) | GitHub |
 | 9 | Claude + Nath | Test buy each pass with Xendit's test GCash/card; confirm: thank-you page says paid, email arrives with code + receipt, POS Check-ins → Online orders shows it, day report has the ONLINE block, /office lists it | Site, POS |
 | 10 | Claude + Nath | Test a refund from /office and a cancelled payment (back to Coworking with "nothing was charged") | Site |
@@ -33,7 +33,7 @@ accountant's emails. Then Worker variables `OFFICE_ACCESS_TEAM` (team name), `OF
 | # | Who | Step |
 |---|-----|------|
 | 1 | Nath | Xendit account activated for live payments (business documents approved, GCash/Maya/cards turned on) |
-| 2 | Nath | Send the registered business name and TIN; Claude adds them to Terms |
+| 2 | Claude (done) | Terms name Nest Creative Inc., TIN 622-803-369-000 (from the BIR 2303) |
 | 3 | Nath | Replace `XENDIT_SECRET_KEY` with the **live** key and `XENDIT_WEBHOOK_TOKEN` with the live token; set the live webhook URL (step 4 again, in Live mode) |
 | 4 | Nath | One real ₱400 Day Pass purchase, then refund it from /office |
 | 5 | Claude | Announce: Stories post, Meta ad deep link `nestworkspaces.com/coworking?buy=day` |
