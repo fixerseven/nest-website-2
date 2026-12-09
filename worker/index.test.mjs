@@ -134,6 +134,14 @@ test("phones go to Xendit as E.164, odd formats are left off", () => {
 test("attribution is cut down to known short fields and reaches the POS order", () => {
   const src = cleanSource({ utm_source: "facebook", utm_campaign: "dec-day-pass", evil: "x", fbclid: "a".repeat(500) });
   assert.deepEqual(Object.keys(src).sort(), ["fbclid", "utm_campaign", "utm_source"]);
+  const shaped = cleanSource({ summary: "Meta ads · xmas (landed on /coworking)", channel: "Meta ads",
+    first: { utm_source: "google", landing: "/" }, last: { utm_source: "facebook", utm_campaign: "xmas", fbclid: "abc", landing: "/coworking" } });
+  assert.equal(shaped.utm_source, "facebook");
+  assert.equal(shaped.landing, "/coworking");
+  assert.equal(shaped.summary, "Meta ads · xmas (landed on /coworking)");
+  assert.equal(posPayload({ id: "i", external_id: "NEST-261209-ABC124", amount: 400,
+    metadata: { pass: "day", first_day: "2026-12-20", name: "A", phone: "0917", source: JSON.stringify(shaped) } }).message.split("\n").pop(),
+    "Came from: Meta ads · xmas (landed on /coworking)");
   assert.equal(src.fbclid.length, 200);
   assert.deepEqual(cleanSource("nope"), {});
   const inv = { id: "inv_9", external_id: "NEST-261209-ABC123", status: "PAID", amount: 400,

@@ -87,14 +87,18 @@ export function e164(phone) {
   return "";
 }
 
-// First-touch attribution from site.js (window.nestSource(): utm_*, gclid, fbclid, referrer, landing page),
-// kept short so Xendit metadata stays small. Only these keys, only short strings.
-const SOURCE_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "gclid", "fbclid", "referrer", "landing"];
+// Ad/post attribution from assets/leads.js: window.nestSource() returns { summary, channel, first: {...}, last: {...} }.
+// We keep the last touch (the one that led to the sale, falling back to the first) flattened, plus the summary
+// line, kept short so Xendit metadata stays small. Only these keys, only short strings.
+const SOURCE_KEYS = ["summary", "channel", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
+  "gclid", "gbraid", "wbraid", "fbclid", "msclkid", "referrer", "landing"];
+const LONG_IDS = ["gclid", "gbraid", "wbraid", "fbclid", "msclkid"];
 export function cleanSource(src) {
   const out = {};
   if (!src || typeof src !== "object") return out;
+  const touch = (src.last && typeof src.last === "object" ? src.last : null) || (src.first && typeof src.first === "object" ? src.first : null) || {};
   for (const k of SOURCE_KEYS) {
-    const v = clean(src[k], k === "gclid" || k === "fbclid" ? 200 : 120);
+    const v = clean(src[k] != null && src[k] !== "" ? src[k] : touch[k], LONG_IDS.includes(k) ? 200 : 120);
     if (v) out[k] = v;
   }
   return out;
@@ -240,7 +244,7 @@ function sourceOf(m) {
 export function posPayload(inv) {
   const m = inv.metadata || {};
   const source = sourceOf(m);
-  const sourceLine = [source.utm_source, source.utm_medium, source.utm_campaign].filter(Boolean).join(" / ") ||
+  const sourceLine = source.summary || [source.utm_source, source.utm_medium, source.utm_campaign].filter(Boolean).join(" / ") ||
     (source.gclid ? "Google Ads" : source.fbclid ? "Meta (Facebook/Instagram)" : source.referrer || "");
   const pass = PASSES[m.pass] || { name: m.pass, detail: "" };
   const amount = "₱" + Number(inv.paid_amount || inv.amount).toLocaleString("en-PH");
