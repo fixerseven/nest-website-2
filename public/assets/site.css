@@ -571,18 +571,18 @@ html.lenis { scroll-behavior: auto; }
   .show-loader .loader {
     position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; justify-content: space-between;
     padding: 20px var(--gutter) var(--gutter); background: var(--petrol); color: var(--on-dark);
-    animation: loader-out 1s cubic-bezier(.77, 0, .175, 1) 1.75s forwards;
+    animation: loader-out .6s cubic-bezier(.77, 0, .175, 1) .75s forwards;
   }
   .loader-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--on-dark-2); }
   .loader-bottom { display: grid; gap: 12px; }
-  .loader-line { font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--on-dark-2); animation: fade-up .9s cubic-bezier(.19, 1, .22, 1) .2s both; }
+  .loader-line { font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--on-dark-2); animation: fade-up .6s cubic-bezier(.19, 1, .22, 1) .05s both; }
   .loader-mark {
     font-family: var(--serif); font-weight: 380; letter-spacing: -0.05em; line-height: .8;
     font-size: clamp(7rem, 30vw, 26rem); margin-left: -.04em;
-    animation: mark-in 1s ease-out both;
+    animation: mark-in .7s ease-out both;
   }
   .loader-progress { height: 2px; background: rgba(255, 244, 223, .18); margin-top: 12px; }
-  .loader-progress span { display: block; height: 100%; width: 0; background: var(--orange); animation: progress 1.45s cubic-bezier(.785, .135, .15, .86) .25s forwards; }
+  .loader-progress span { display: block; height: 100%; width: 0; background: var(--orange); animation: progress .6s cubic-bezier(.785, .135, .15, .86) .1s forwards; }
   @keyframes mark-in { from { opacity: .09; filter: blur(2px); } to { opacity: 1; filter: none; } }
   @keyframes progress { to { width: 100%; } }
   @keyframes loader-out { to { transform: translateY(-100%); visibility: hidden; } }
