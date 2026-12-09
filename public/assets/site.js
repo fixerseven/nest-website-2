@@ -197,12 +197,26 @@
     scrubs.forEach(function (s) { watch.observe(s.el); });
 
     // Wait for the intro loader before the first reveals start.
-    var startDelay = root.classList.contains("show-loader") ? 1900 : 60;
-    setTimeout(function () {
+    // The loader is kept short (about 1 s) and any tap, click, key or scroll skips it.
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
       root.classList.add("ready");
       revealList.forEach(function (el) { io.observe(el); });
-    }, startDelay);
-    setTimeout(function () { root.classList.remove("show-loader"); }, 3000);
+    }
+    function endLoader() {
+      root.classList.remove("show-loader");
+      start();
+      ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (t) { window.removeEventListener(t, endLoader); });
+    }
+    if (root.classList.contains("show-loader")) {
+      ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (t) { window.addEventListener(t, endLoader, { passive: true }); });
+      setTimeout(start, 850);
+      setTimeout(endLoader, 1400);
+    } else {
+      setTimeout(start, 60);
+    }
 
     var vh = window.innerHeight;
     window.addEventListener("resize", function () { vh = window.innerHeight; });
