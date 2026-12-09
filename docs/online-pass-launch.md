@@ -42,6 +42,13 @@ Optional, any time: Cloudflare Turnstile on checkout (site key in `build.py` `TU
 secret `TURNSTILE_SECRET`), and more closed days in `worker/passes.js` `CLOSED_DAYS`
 (now Dec 25 and Jan 1).
 
+## If the POS is down
+
+Xendit retries a failed payment notice for about 24 hours. If the POS was down longer, resend the
+missed events from Xendit Dashboard → Webhooks → Custom Resend. Safe to repeat: the POS ignores an
+order it already has (same NEST-… order number). At the door, staff can accept the order number or
+look the buyer up by phone or email (POS PR #81).
+
 ## Rules already decided (Nath, 2026-12-01)
 
 - Refund in full before the first day; after that, owner's call with a note.

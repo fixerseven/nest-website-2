@@ -26,7 +26,9 @@
   function paid(o) {
     title.textContent = "You're all set" + (o.first_name ? ", " + o.first_name : "") + ".";
     lead.textContent = "Your " + o.pass + " is paid. See you on " + day(o.first_day) + ".";
-    rows.innerHTML = row(o.pass, o.detail, "₱" + Number(o.amount).toLocaleString("en-PH")) + row("Order reference", o.ref, "");
+    rows.innerHTML = row(o.pass, o.detail, "₱" + Number(o.amount).toLocaleString("en-PH"));
+    var refBox = box.querySelector("[data-paid-ref]");
+    if (refBox) { refBox.querySelector("[data-paid-ref-code]").textContent = o.ref; refBox.hidden = false; }
     rows.hidden = false;
     note.hidden = false;
     try {

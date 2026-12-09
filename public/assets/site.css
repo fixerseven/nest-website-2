@@ -698,3 +698,7 @@ html.lenis { scroll-behavior: auto; }
 .terms h2 { scroll-margin-top: 96px; }
 .buy-agree a { color: inherit; }
 .cf-turnstile { min-height: 65px; }
+
+/* Pass-paid page: the order number works at the desk, so it is the biggest thing after the title. */
+.paid-ref { display: inline-flex; flex-direction: column; gap: 6px; margin: 8px 0 20px; padding: 16px 22px; border: 2px solid var(--petrol, #082B32); border-radius: 14px; background: var(--tint, #F7F1E6); }
+.paid-ref strong { font-family: "Roboto Serif", Georgia, serif; font-size: clamp(1.5rem, 4vw, 2.1rem); letter-spacing: .04em; user-select: all; }
