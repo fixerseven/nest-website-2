@@ -73,7 +73,42 @@ export function validate(body, today, closedDays = CLOSED_DAYS) {
   else if (date > latest) errors.push(`Passes can be bought up to ${MAX_DAYS_AHEAD} days ahead.`);
   else if (closedDays.includes(date)) errors.push("We're closed that day. Please choose another day.");
   if (!body.agree) errors.push("Please agree to the pass terms.");
-  return { errors, order: { pass: body.pass, item: pass, name, email, phone, date } };
+  return { errors, order: { pass: body.pass, item: pass, name, email, phone, date, source: cleanSource(body.source) } };
+}
+
+// Xendit wants E.164 (+639171234567). Philippine numbers are turned into that; anything else is left
+// off the invoice (the number still travels in metadata to the POS), so an odd format never blocks a payment.
+export function e164(phone) {
+  const d = String(phone || "").replace(/\D/g, "");
+  if (/^09\d{9}$/.test(d)) return "+63" + d.slice(1);
+  if (/^639\d{9}$/.test(d)) return "+" + d;
+  if (/^9\d{9}$/.test(d)) return "+63" + d;
+  if (String(phone || "").trim().startsWith("+") && d.length >= 8 && d.length <= 15) return "+" + d;
+  return "";
+}
+
+// First-touch attribution from site.js (window.nestSource(): utm_*, gclid, fbclid, referrer, landing page),
+// kept short so Xendit metadata stays small. Only these keys, only short strings.
+const SOURCE_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "gclid", "fbclid", "referrer", "landing"];
+export function cleanSource(src) {
+  const out = {};
+  if (!src || typeof src !== "object") return out;
+  for (const k of SOURCE_KEYS) {
+    const v = clean(src[k], k === "gclid" || k === "fbclid" ? 200 : 120);
+    if (v) out[k] = v;
+  }
+  return out;
+}
+
+// Xendit metadata values are capped at 500 characters: keep fields in SOURCE_KEYS order until the next would not fit.
+export function sourceForMetadata(src) {
+  const kept = {};
+  for (const k of SOURCE_KEYS) {
+    if (!src[k]) continue;
+    if (JSON.stringify({ ...kept, [k]: src[k] }).length > 490) continue;
+    kept[k] = src[k];
+  }
+  return JSON.stringify(kept);
 }
 
 // Today in Cebu (UTC+8), as YYYY-MM-DD.
@@ -115,12 +150,13 @@ async function checkout(request, env, url) {
       currency: "PHP",
       description: `Nest Workspaces ${order.item.name} (${order.item.detail}), first day ${order.date}`,
       invoice_duration: 86400,
-      customer: { given_names: order.name, email: order.email, mobile_number: order.phone },
+      customer: Object.assign({ given_names: order.name, email: order.email }, e164(order.phone) ? { mobile_number: e164(order.phone) } : {}),
       customer_notification_preference: { invoice_paid: ["email"] },
       items: [{ name: order.item.name, quantity: 1, price: order.item.price, category: "Coworking pass" }],
       success_redirect_url: `${site}/pass-paid?ref=${ref}`,
       failure_redirect_url: `${site}/coworking?payment=cancelled#passes`,
-      metadata: { pass: order.pass, first_day: order.date, name: order.name, phone: order.phone, email: order.email },
+      metadata: Object.assign({ pass: order.pass, first_day: order.date, name: order.name, phone: order.phone, email: order.email },
+        Object.keys(order.source).length ? { source: sourceForMetadata(order.source) } : {}),
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -197,8 +233,15 @@ async function webhook(request, env, ctx) {
   return json({ ok: true });
 }
 
+function sourceOf(m) {
+  try { return cleanSource(typeof m.source === "string" ? JSON.parse(m.source) : m.source); } catch { return {}; }
+}
+
 export function posPayload(inv) {
   const m = inv.metadata || {};
+  const source = sourceOf(m);
+  const sourceLine = [source.utm_source, source.utm_medium, source.utm_campaign].filter(Boolean).join(" / ") ||
+    (source.gclid ? "Google Ads" : source.fbclid ? "Meta (Facebook/Instagram)" : source.referrer || "");
   const pass = PASSES[m.pass] || { name: m.pass, detail: "" };
   const amount = "₱" + Number(inv.paid_amount || inv.amount).toLocaleString("en-PH");
   const method = [inv.payment_method, inv.payment_channel].filter(Boolean).join(" / ");
@@ -219,7 +262,7 @@ export function posPayload(inv) {
       `Order reference: ${inv.external_id}`,
       `Xendit invoice: ${inv.id}`,
       `Paid at: ${inv.paid_at || inv.updated || ""}`,
-    ].join("\n"),
+    ].concat(sourceLine ? [`Came from: ${sourceLine}`] : []).join("\n"),
     // Extra order fields for a POS endpoint that records sales.
     order: {
       ref: inv.external_id,
@@ -232,6 +275,7 @@ export function posPayload(inv) {
       payment_channel: inv.payment_channel || "",
       paid_at: inv.paid_at || "",
       first_day: m.first_day || "",
+      source,
     },
   };
 }

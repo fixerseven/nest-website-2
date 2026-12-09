@@ -119,3 +119,36 @@ test("other paths are the static site", async () => {
 test("posPayload survives a missing pass", () => {
   assert.ok(posPayload({ id: "x", external_id: "NEST-1", amount: 1 }).message);
 });
+
+import { e164, cleanSource, sourceForMetadata } from "./index.js";
+
+test("phones go to Xendit as E.164, odd formats are left off", () => {
+  assert.equal(e164("0917 123 4567"), "+639171234567");
+  assert.equal(e164("+63 917-123-4567"), "+639171234567");
+  assert.equal(e164("639171234567"), "+639171234567");
+  assert.equal(e164("9171234567"), "+639171234567");
+  assert.equal(e164("+1 415 555 0100"), "+14155550100");
+  assert.equal(e164("(032) 123 4567"), "");
+});
+
+test("attribution is cut down to known short fields and reaches the POS order", () => {
+  const src = cleanSource({ utm_source: "facebook", utm_campaign: "dec-day-pass", evil: "x", fbclid: "a".repeat(500) });
+  assert.deepEqual(Object.keys(src).sort(), ["fbclid", "utm_campaign", "utm_source"]);
+  assert.equal(src.fbclid.length, 200);
+  assert.deepEqual(cleanSource("nope"), {});
+  const inv = { id: "inv_9", external_id: "NEST-261209-ABC123", status: "PAID", amount: 400,
+    metadata: { pass: "day", first_day: "2026-12-20", name: "Ana", phone: "09171234567", email: "a@b.co", source: JSON.stringify(src) } };
+  const p = posPayload(inv);
+  assert.equal(p.order.source.utm_source, "facebook");
+  assert.match(p.message, /Came from: facebook \/ dec-day-pass/);
+  const bare = posPayload({ ...inv, metadata: { ...inv.metadata, source: undefined } });
+  assert.deepEqual(bare.order.source, {});
+  assert.doesNotMatch(bare.message, /Came from/);
+});
+
+test("attribution fits Xendit's 500-character metadata value", () => {
+  const big = cleanSource({ utm_source: "s".repeat(200), utm_medium: "m".repeat(200), utm_campaign: "c".repeat(200), gclid: "g".repeat(300), fbclid: "f".repeat(300), referrer: "r".repeat(200) });
+  const out = sourceForMetadata(big);
+  assert.ok(out.length <= 500);
+  assert.ok(JSON.parse(out).utm_source);
+});

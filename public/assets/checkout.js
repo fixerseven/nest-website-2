@@ -29,15 +29,19 @@
     dialog.querySelector("[data-buy-title]").textContent = NAMES[key];
     dialog.querySelector("[data-buy-price]").textContent = PRICES[key];
   }
+  function open(key) {
+    select.value = NAMES[key] ? key : "day";
+    show(select.value);
+    if (!dateInput.value) dateInput.value = cebu;
+    status.textContent = "";
+    dialog.showModal();
+  }
   document.querySelectorAll("[data-buy]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      select.value = b.getAttribute("data-buy");
-      show(select.value);
-      if (!dateInput.value) dateInput.value = cebu;
-      status.textContent = "";
-      dialog.showModal();
-    });
+    b.addEventListener("click", function () { open(b.getAttribute("data-buy")); });
   });
+  // Deep link from anywhere on the site (menu "Buy a pass", home, stories): coworking.html?buy=day opens checkout straight away.
+  var deep = (location.search.match(/[?&]buy=(day|owl|week)\b/) || [])[1];
+  if (deep) open(deep);
   select.addEventListener("change", function () { show(select.value); });
   dialog.querySelector("[data-close]").addEventListener("click", function () { dialog.close(); });
   dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
@@ -67,6 +71,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         pass: pass, date: val("date"), name: val("name"), email: val("email"), phone: val("phone"),
+        source: (function () { try { return typeof window.nestSource === "function" ? window.nestSource() : null; } catch (e) { return null; } })(),
         website: val("website"), agree: form.querySelector('[name="agree"]').checked,
         "cf-turnstile-response": val("cf-turnstile-response")
       })
