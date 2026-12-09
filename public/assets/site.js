@@ -297,7 +297,43 @@
       }
     });
   }
-  try { preselect(new URLSearchParams(window.location.search).get("interest")); } catch (e) {}
+  // Show which option a "Book the large room" style link picked, at the top of the form, so a visitor who lands
+  // there sees their choice registered even when the dropdown is further down the screen.
+  function picked(value) {
+    var sel = document.querySelector('select[name="interest"]');
+    if (!value || !sel || sel.value !== value) return;
+    var form = sel.closest("form");
+    var note = form.querySelector("[data-picked]");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "form-picked";
+      note.setAttribute("data-picked", "");
+      note.setAttribute("role", "status");
+      form.insertBefore(note, form.firstChild);
+    }
+    note.textContent = sel.options[sel.selectedIndex].text + " selected. You can change it below.";
+  }
+  try {
+    var interest = new URLSearchParams(window.location.search).get("interest");
+    preselect(interest);
+    picked(interest);
+  } catch (e) {}
+  // Same-page "?interest=...#book" links: pick the option and scroll to the form without reloading the page.
+  document.addEventListener("click", function (event) {
+    var a = event.target.closest && event.target.closest('a[href^="?interest="]');
+    if (!a || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    var url = new URL(a.href);
+    var target = url.hash && document.querySelector(url.hash);
+    var value = url.searchParams.get("interest");
+    if (!target || !document.querySelector('select[name="interest"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    preselect(value);
+    picked(value);
+    if (history.replaceState) history.replaceState(null, "", url.search + url.hash);
+    // Land on the form itself (with the "selected" line at its top), not the section heading above it.
+    scrollToEl(document.querySelector('select[name="interest"]').closest("form") || target);
+  }, true);
 
   // Number steppers.
   document.querySelectorAll(".stepper").forEach(function (st) {

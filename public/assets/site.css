@@ -692,3 +692,5 @@ html.lenis { scroll-behavior: auto; }
 /* Leads: Find your space contact details, grouped into two screens */
 .fit-field[data-fit-step] { display: grid; gap: 16px; }
 .fit-field[data-fit-step] label { font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
+/* Leads: "Large room selected" line at the top of a booking form */
+.form-picked { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--radius); background: var(--tint); font-weight: 500; }
